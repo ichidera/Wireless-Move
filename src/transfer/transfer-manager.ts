@@ -188,6 +188,26 @@ export class TransferManager {
     this.bindings.set(peerId, binding);
   }
 
+  /**
+   * Keeps transfer labels in sync when a peer's real name arrives after its
+   * data channel opened (an offer can beat the signaling hello message).
+   */
+  updatePeerName(peerId: string, name: string): void {
+    let changed = false;
+    const binding = this.bindings.get(peerId);
+    if (binding && binding.peerName !== name) {
+      binding.peerName = name;
+      changed = true;
+    }
+    for (const batch of this.batches) {
+      if (batch.view.peerId === peerId && batch.view.peerName !== name) {
+        batch.view.peerName = name;
+        changed = true;
+      }
+    }
+    if (changed) this.emitNow();
+  }
+
   detachChannel(peerId: string, channel: RTCDataChannel): void {
     const binding = this.bindings.get(peerId);
     if (!binding || binding.channel !== channel) return;

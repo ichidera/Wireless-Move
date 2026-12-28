@@ -1,0 +1,501 @@
+.site {
+  width: 100%;
+  max-width: calc(var(--content-width) + 48px);
+  margin: 0 auto;
+  padding: 0 24px 40px;
+}
+
+.skip-link {
+  position: absolute;
+  top: -100px;
+  left: 16px;
+  z-index: 400;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  top: 12px;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Masthead                                                                   */
+
+.masthead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 0 16px;
+  border-bottom: 1.5px solid var(--rule-ink);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 11px;
+  min-width: 0;
+}
+
+.brand__text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+}
+
+.brand__name {
+  font-family: var(--font-display);
+  font-weight: 610;
+  font-size: 1.32rem;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.brand__sub {
+  margin-top: 3px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.19em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.masthead__nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.masthead .masthead__how-icon {
+  display: none;
+}
+
+.room-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 4px;
+  padding: 6px 13px 6px 11px;
+  border: 1.5px solid var(--rule-ink);
+  border-radius: 999px;
+  background: var(--paper-raised);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 560;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition:
+    box-shadow var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast);
+}
+
+.room-chip:hover {
+  border-color: var(--accent);
+  box-shadow: 2px 2px 0 var(--rule-strong);
+  transform: translate(-1px, -1px);
+}
+
+.room-chip:active {
+  box-shadow: none;
+  transform: translate(0, 0);
+}
+
+.room-chip__state {
+  font-weight: 480;
+  color: var(--ink-soft);
+}
+
+.mono-code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--ink-faint);
+}
+
+.dot--online {
+  background: var(--success);
+}
+
+.dot--connecting {
+  background: var(--warn);
+  animation: dot-pulse 1.4s ease-in-out infinite;
+}
+
+.dot--offline {
+  background: var(--danger);
+}
+
+@keyframes dot-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.82);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Hero                                                                       */
+
+.site__main {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  padding-bottom: 28px;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(220px, 0.78fr) 150px;
+  align-items: center;
+  gap: 32px;
+  padding-top: 42px;
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 12px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.eyebrow::before {
+  content: '';
+  width: 18px;
+  height: 2px;
+  background: var(--accent);
+}
+
+.hero__title {
+  font-family: var(--font-display);
+  font-weight: 560;
+  font-size: clamp(2.45rem, 5.6vw, 4.15rem);
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+
+.hero__title em {
+  display: inline-block;
+  font-style: italic;
+  font-weight: 430;
+  letter-spacing: -0.02em;
+  color: var(--accent);
+}
+
+.hero__aside {
+  padding-left: 22px;
+  border-left: 1.5px solid var(--rule-ink);
+}
+
+.hero__lede {
+  font-size: 1.02rem;
+  line-height: 1.55;
+  color: var(--ink-soft);
+  text-wrap: pretty;
+}
+
+.hero__ticks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 15px;
+}
+
+.hero__ticks li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.hero__ticks svg {
+  flex: none;
+  color: var(--success);
+}
+
+.postmark {
+  width: 146px;
+  height: 146px;
+  color: var(--ink-faint);
+  opacity: 0.62;
+  transform: rotate(-9deg);
+  justify-self: end;
+}
+
+.postmark__ring {
+  font-family: var(--font-mono);
+  font-size: 9.3px;
+  font-weight: 500;
+  letter-spacing: 0.11em;
+  fill: currentColor;
+}
+
+.postmark__big {
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  fill: var(--accent);
+}
+
+.postmark__small {
+  font-family: var(--font-mono);
+  font-size: 7.4px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  fill: currentColor;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Sections                                                                   */
+
+.section {
+  min-width: 0;
+}
+
+.section__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 9px;
+  margin-bottom: 16px;
+  border-bottom: 1.5px solid var(--rule-ink);
+}
+
+.section__title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-display);
+  font-weight: 590;
+  font-size: 1.42rem;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.section__num {
+  display: inline-grid;
+  place-items: center;
+  padding: 2px 5px;
+  border: 1.5px solid var(--accent);
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+}
+
+.section__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Footer                                                                     */
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 26px;
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1.5px solid var(--rule-ink);
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.footer__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.98rem;
+  color: var(--ink);
+}
+
+.footer__version {
+  font-size: 10.5px;
+  font-weight: 400;
+  color: var(--ink-faint);
+}
+
+.footer__note {
+  flex: 1 1 280px;
+  max-width: 48ch;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+.footer__links {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: -8px;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Responsive                                                                 */
+
+@media (max-width: 1080px) {
+  .hero {
+    grid-template-columns: minmax(0, 1.15fr) minmax(220px, 0.85fr);
+  }
+
+  .postmark {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .site {
+    padding: 0 16px 28px;
+  }
+
+  .masthead {
+    padding: 14px 0 12px;
+    gap: 8px;
+  }
+
+  .brand {
+    gap: 9px;
+  }
+
+  .brand__name {
+    font-size: 1.16rem;
+  }
+
+  .brand__sub {
+    display: none;
+  }
+
+  .masthead__nav {
+    flex: none;
+    gap: 0;
+  }
+
+  .room-chip {
+    margin-right: 2px;
+    padding: 5px 10px 5px 9px;
+    font-size: 12.5px;
+    gap: 6px;
+  }
+
+  .room-chip__state {
+    display: none;
+  }
+
+  .masthead .masthead__how-text {
+    display: none;
+  }
+
+  .masthead .masthead__how-icon {
+    display: inline-flex;
+  }
+
+  /* Phones and narrow windows stay full-screen; the corner window is desktop-only. */
+  .masthead .masthead__pip {
+    display: none;
+  }
+
+  .site__main {
+    gap: 30px;
+  }
+
+  .hero {
+    grid-template-columns: 1fr;
+    gap: 18px;
+    padding-top: 26px;
+  }
+
+  .hero__aside {
+    padding-left: 14px;
+  }
+
+  .hero__ticks {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+  }
+
+  .section__head {
+    margin-bottom: 12px;
+  }
+
+  .section__title {
+    font-size: 1.26rem;
+    gap: 8px;
+  }
+
+  .footer {
+    margin-top: 8px;
+    gap: 10px;
+  }
+
+  .footer__links {
+    margin-left: -8px;
+  }
+}
+
+@media (max-width: 420px) {
+  .brand__name {
+    font-size: 1.05rem;
+  }
+
+  .room-chip__label {
+    max-width: 110px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+@media (max-width: 354px) {
+  .brand__text {
+    display: none;
+  }
+}

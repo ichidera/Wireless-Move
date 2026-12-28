@@ -76,6 +76,10 @@ export class RoomTransport {
     this.connections.length = 0;
   }
 
+  isOnline(): boolean {
+    return this.started && this.hasConnected();
+  }
+
   /** Seals and publishes a message to every connected broker. */
   async send(message: SignalMessage): Promise<boolean> {
     if (!this.started || !this.hasConnected()) return false;

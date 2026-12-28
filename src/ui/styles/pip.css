@@ -1,0 +1,284 @@
+.pip-body {
+  min-height: 100vh;
+  overflow: hidden;
+  background: var(--paper);
+}
+
+.pip-root {
+  height: 100vh;
+}
+
+.mini {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+.mini__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 8px 8px 13px;
+  border-bottom: 1.5px solid var(--rule-ink);
+}
+
+.mini__brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.mini__room {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  border-bottom: 1.5px solid var(--rule);
+  background: var(--paper-raised);
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.mini__room-state {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+.mini__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 10px 11px 12px;
+  overflow-y: auto;
+}
+
+.mini__devices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mini-peer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 5px 9px;
+  border: 1.5px solid var(--rule-strong);
+  border-radius: 999px;
+  background: var(--paper-raised);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.mini-peer.is-selected {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--accent-strong);
+}
+
+.mini-peer__name {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mini__hint {
+  padding: 2px 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
+.mini__hint--center {
+  padding: 12px 6px;
+  text-align: center;
+}
+
+.mini__tray {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px;
+  border: 1.5px solid var(--rule-ink);
+  border-radius: var(--radius-md);
+  background: var(--paper-raised);
+}
+
+.mini-drop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 11px 8px;
+  border: 1.5px dashed var(--rule-strong);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--accent-strong);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.mini-drop:hover {
+  border-color: var(--accent);
+}
+
+.mini-tray__filled {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mini-tray__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.mini-tray__links {
+  display: inline-flex;
+  gap: 9px;
+}
+
+.mini-link {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-strong);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.mini-tray__files {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mini-file {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.mini-file__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mini-file--more {
+  padding-left: 2px;
+  font-size: 11.5px;
+  color: var(--ink-soft);
+}
+
+.mini-send {
+  width: 100%;
+}
+
+.mini__transfers {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.mini-transfer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1.5px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--paper-raised);
+  font-size: 12px;
+}
+
+.mini-transfer--incoming {
+  border-color: var(--accent);
+}
+
+.mini-transfer__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mini-transfer__title {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mini-transfer__meta {
+  flex: none;
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink-soft);
+}
+
+.mini-transfer__ok {
+  display: inline-grid;
+  place-items: center;
+  color: var(--success);
+}
+
+.mini-transfer__actions {
+  display: flex;
+  gap: 6px;
+}
+
+.mini-transfer__actions .btn--tiny {
+  flex: 1;
+}
+
+.mini-transfer__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mini-transfer__status {
+  font-size: 11.5px;
+  color: var(--ink-soft);
+}
+
+.mini-progress {
+  height: 7px;
+}
+
+.mini-transfer--final {
+  color: var(--ink-soft);
+}
+
+.mini-transfer--final .mini-link {
+  margin-left: auto;
+}
+
+.mini__veil {
+  font-size: 1.1rem;
+}
