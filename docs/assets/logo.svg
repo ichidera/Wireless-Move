@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="logo-title">
+  <title id="logo-title">Wireless Move</title>
+  <rect width="128" height="128" rx="30" fill="#D9542B" />
+  <g fill="none" stroke="#FBF6EC" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M30 48h60M70 28l20 20-20 20" />
+    <path d="M98 80H38M58 60 38 80l20 20" />
+  </g>
+</svg>
