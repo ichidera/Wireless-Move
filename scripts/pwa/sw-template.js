@@ -50,9 +50,10 @@ self.addEventListener('fetch', (event) => {
           return await fetch(request);
         } catch {
           const cache = await caches.open(CACHE_NAME);
+          // Hosts may send "Vary: Origin"; the shell is identical for every request.
           return (
-            (await cache.match(INDEX_URL)) ||
-            (await cache.match(SCOPE_URL.href)) ||
+            (await cache.match(INDEX_URL, { ignoreVary: true })) ||
+            (await cache.match(SCOPE_URL.href, { ignoreVary: true })) ||
             Response.error()
           );
         }
@@ -65,7 +66,9 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE_NAME);
-      const cached = await cache.match(request, { ignoreSearch: true });
+      // Hosts may send "Vary: Origin" while module requests and precache
+      // requests differ in headers; the hashed asset is the same either way.
+      const cached = await cache.match(request, { ignoreSearch: true, ignoreVary: true });
       if (cached) return cached;
       const response = await fetch(request);
       if (response.ok && response.type === 'basic') {
