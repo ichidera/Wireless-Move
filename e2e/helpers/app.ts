@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import type { ThemePref } from '../../src/app/themes.ts';
 import { E2E_BASE_URL, PREFS_STORAGE_KEY } from './config.ts';
 import type { MockMqttBroker } from './mock-broker.ts';
 import { blockSignaling } from './signaling.ts';
@@ -15,6 +16,8 @@ export interface LaunchOptions {
   name?: string;
   prefs?: Partial<{
     deviceName: string;
+    deviceNameCustom: boolean;
+    theme: ThemePref;
     keepAwake: boolean;
     askBeforeReceiving: boolean;
     autoSave: boolean;
@@ -54,6 +57,7 @@ export async function launchApp(browser: Browser, options: LaunchOptions = {}): 
   if (options.name || options.prefs) {
     const prefs = {
       deviceName: options.name ?? 'Test Device',
+      deviceNameCustom: true,
       keepAwake: false,
       askBeforeReceiving: true,
       autoSave: true,

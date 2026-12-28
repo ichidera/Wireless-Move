@@ -16,20 +16,41 @@ declare global {
 
 export const PIP_WINDOW_SIZE = { width: 344, height: 520 } as const;
 
+/**
+ * Where the corner mini window lives:
+ * - `document-pip`: a real always-on-top browser window (Chrome/Edge desktop).
+ * - `popup`: a compact popup window (other desktop browsers).
+ * - `overlay`: a fixed panel inside the page (phones, tablets, narrow or blocked popups).
+ */
+export type CornerWindowMode = 'document-pip' | 'popup' | 'overlay';
+
+// Keep in sync with the narrow-screen masthead rules in layout.css.
+const OVERLAY_MAX_WIDTH_QUERY = '(max-width: 760px)';
+
 export function isDocumentPiPSupported(): boolean {
   return typeof window !== 'undefined' && typeof window.documentPictureInPicture?.requestWindow === 'function';
 }
 
-/**
- * True when either Document PiP or the compact popup fallback can open. Touch
- * devices keep the app full-screen; a "corner" popup there would just be a tab.
- */
+function matchesMedia(query: string): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia(query).matches;
+}
+
+/** Touch devices and narrow windows get the in-page corner overlay instead of a popup tab. */
+export function prefersOverlayCornerWindow(): boolean {
+  if (typeof window === 'undefined') return true;
+  if (typeof window.open !== 'function') return true;
+  return matchesMedia('(pointer: coarse)') || matchesMedia(OVERLAY_MAX_WIDTH_QUERY);
+}
+
+export function getCornerWindowMode(): CornerWindowMode {
+  if (prefersOverlayCornerWindow()) return 'overlay';
+  if (isDocumentPiPSupported()) return 'document-pip';
+  return 'popup';
+}
+
+/** The corner window is available everywhere; only its presentation changes. */
 export function isCornerWindowSupported(): boolean {
-  if (typeof window === 'undefined') return false;
-  if (isDocumentPiPSupported()) return true;
-  if (typeof window.open !== 'function') return false;
-  const coarsePointer = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
-  return !coarsePointer;
+  return typeof window !== 'undefined';
 }
 
 /** Small popup placed in the bottom-right corner, used when Document PiP is unavailable. */

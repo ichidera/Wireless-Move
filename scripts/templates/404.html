@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Page not found — Wireless Move</title>
+    <meta name="description" content="This address came back unclaimed. Head back to Wireless Move to send files across the room." />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#F4EFE4" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      // Keep the static page in step with the palette saved by the app.
+      (function () {
+        var resolved = ['paper', 'dusk', 'airmail', 'field-notes', 'night-mail'];
+        var colors = {
+          paper: '#f4efe4',
+          dusk: '#18140f',
+          airmail: '#eef2f4',
+          'field-notes': '#eff0e4',
+          'night-mail': '#10161f',
+        };
+        var theme = null;
+        try {
+          var stored = JSON.parse(localStorage.getItem('wireless-move:prefs:v1') || 'null');
+          if (stored && resolved.indexOf(stored.theme) !== -1) theme = stored.theme;
+        } catch (error) {
+          // Unreadable storage falls back to the system preference.
+        }
+        if (!theme) {
+          theme =
+            window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dusk' : 'paper';
+        }
+        document.documentElement.dataset.theme = theme;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', colors[theme]);
+      })();
+    </script>
+    <style>
+      /* __THEME_PALETTES__ */
+
+      :root {
+        --font-display: 'Fraunces Variable', 'Fraunces', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+        --font-sans: 'Instrument Sans Variable', 'Instrument Sans', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+        --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        background: var(--paper);
+      }
+
+      body {
+        min-height: 100vh;
+        min-height: 100dvh;
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: var(--font-sans);
+        font-size: 16px;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+      }
+
+      a {
+        color: inherit;
+      }
+
+      .page {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 22px;
+        width: 100%;
+        max-width: 700px;
+        min-height: 100vh;
+        min-height: 100dvh;
+        margin: 0 auto;
+        padding: clamp(20px, 5vw, 52px) clamp(16px, 4vw, 32px);
+      }
+
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        border-radius: 6px;
+        text-decoration: none;
+      }
+
+      .brand__mark {
+        display: block;
+        flex: none;
+        border-radius: 7px;
+        box-shadow: var(--shadow-lift);
+      }
+
+      .brand__name {
+        font-family: var(--font-display);
+        font-size: 1.22rem;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+
+      .topbar__tag {
+        padding: 4px 9px;
+        border: 1.5px solid var(--rule);
+        border-radius: 999px;
+        background: var(--paper-raised);
+        color: var(--ink-soft);
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        font-weight: 500;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+
+      .letter {
+        position: relative;
+        padding: clamp(22px, 5vw, 42px);
+        border: 1.5px solid var(--rule-ink);
+        border-top: 6px solid var(--accent);
+        border-radius: 12px;
+        background: var(--paper-raised);
+        box-shadow: var(--shadow-print);
+      }
+
+      .letter__top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 14px 18px;
+        margin-bottom: 20px;
+      }
+
+      .eyebrow {
+        margin: 0;
+        color: var(--accent-strong);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+
+      .stamp {
+        display: inline-flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 1px;
+        padding: 7px 14px 8px;
+        border: 2px solid var(--accent-strong);
+        border-radius: 4px;
+        box-shadow: inset 0 0 0 1.5px var(--accent-strong);
+        color: var(--accent-strong);
+        font-family: var(--font-mono);
+        font-size: 8.5px;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        line-height: 1.3;
+        text-align: center;
+        text-transform: uppercase;
+        transform: rotate(-3deg);
+        opacity: 0.92;
+      }
+
+      .stamp strong {
+        font-family: var(--font-display);
+        font-size: 1.45rem;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        line-height: 1.05;
+      }
+
+      h1 {
+        max-width: 13ch;
+        margin: 0 0 14px;
+        font-family: var(--font-display);
+        font-size: clamp(2.3rem, 6.5vw, 3.55rem);
+        font-weight: 600;
+        letter-spacing: -0.025em;
+        line-height: 1.02;
+      }
+
+      .lede {
+        max-width: 48ch;
+        margin: 0;
+        color: var(--ink-soft);
+        font-size: clamp(1rem, 2.2vw, 1.08rem);
+        line-height: 1.55;
+      }
+
+      .actions {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px 16px;
+        margin-top: 26px;
+      }
+
+      .button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 48px;
+        padding: 12px 22px;
+        border: 1.5px solid var(--accent-strong);
+        border-radius: 999px;
+        background: var(--accent);
+        color: var(--accent-ink);
+        box-shadow: var(--shadow-lift);
+        font-size: 15px;
+        font-weight: 650;
+        line-height: 1.2;
+        text-decoration: none;
+        transition:
+          background-color 140ms ease,
+          transform 140ms ease,
+          box-shadow 140ms ease;
+      }
+
+      .button:hover {
+        background: var(--accent-strong);
+        transform: translateY(-1px);
+      }
+
+      .button:active {
+        transform: translateY(1px);
+        box-shadow: none;
+      }
+
+      .brand:focus-visible,
+      .button:focus-visible {
+        outline: 2px solid var(--accent-strong);
+        outline-offset: 3px;
+      }
+
+      .actions__note {
+        color: var(--ink-faint);
+        font-size: 13px;
+      }
+
+      .notice {
+        display: flex;
+        align-items: flex-start;
+        gap: 11px;
+        margin-top: 28px;
+        padding: 13px 15px;
+        border: 1.5px dashed var(--rule-strong);
+        border-radius: 10px;
+        background: var(--paper);
+        color: var(--ink-soft);
+        font-size: 13px;
+        line-height: 1.5;
+      }
+
+      .notice__icon {
+        display: grid;
+        place-items: center;
+        flex: none;
+        width: 22px;
+        height: 22px;
+        margin-top: 1px;
+        border: 1.5px solid var(--rule-strong);
+        border-radius: 50%;
+        color: var(--accent-strong);
+        font-family: var(--font-mono);
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 1;
+      }
+
+      .notice p {
+        margin: 0;
+      }
+
+      .notice strong {
+        color: var(--ink);
+        font-weight: 650;
+      }
+
+      .foot {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 4px 8px;
+        color: var(--ink-faint);
+        font-size: 12.5px;
+        text-align: center;
+      }
+
+      .foot__dot {
+        color: var(--rule-strong);
+      }
+
+      @media (max-width: 480px) {
+        .page {
+          justify-content: flex-start;
+          gap: 16px;
+          padding-top: 22px;
+        }
+
+        .letter {
+          padding: 22px 18px 20px;
+        }
+
+        .letter__top {
+          margin-bottom: 16px;
+        }
+
+        h1 {
+          font-size: 2.25rem;
+        }
+
+        .actions {
+          align-items: stretch;
+          flex-direction: column;
+          margin-top: 22px;
+        }
+
+        .actions__note {
+          text-align: center;
+        }
+
+        .notice {
+          margin-top: 22px;
+          padding: 12px 13px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .button {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header class="topbar">
+        <a class="brand" href="./" data-home-link aria-label="Wireless Move home">
+          <svg class="brand__mark" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true">
+            <rect width="64" height="64" rx="15" fill="#D9542B" />
+            <g fill="none" stroke="#FBF6EC" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M15 24h30M35 14l10 10-10 10" />
+              <path d="M49 40H19M29 30 19 40l10 10" />
+            </g>
+          </svg>
+          <span class="brand__name">Wireless Move</span>
+        </a>
+        <span class="topbar__tag">Postal notice</span>
+      </header>
+
+      <main class="letter" aria-labelledby="not-found-title">
+        <div class="letter__top">
+          <p class="eyebrow">Undeliverable · Error 404</p>
+          <div class="stamp" aria-hidden="true">
+            <span>Return to sender</span>
+            <strong>404</strong>
+            <span>No such address</span>
+          </div>
+        </div>
+
+        <h1 id="not-found-title">Nothing’s at this address.</h1>
+        <p class="lede">
+          The link you followed doesn’t lead anywhere — a mistyped address, or maybe the page moved on. Nothing was
+          sent, and your files are still safe on your own device.
+        </p>
+
+        <div class="actions">
+          <a class="button" href="./" data-home-link>Back to Wireless Move</a>
+          <span class="actions__note">The app opens right where you left it.</span>
+        </div>
+
+        <div class="notice">
+          <span class="notice__icon" aria-hidden="true">↩</span>
+          <p>
+            <strong>Even offline, this notice arrives.</strong> The 404 page is kept with the app in your browser, so a
+            wrong turn never leaves you stranded without a signal.
+          </p>
+        </div>
+      </main>
+
+      <footer class="foot">
+        <span>Files go straight from device to device.</span>
+        <span class="foot__dot" aria-hidden="true">·</span>
+        <span>No accounts, no cloud.</span>
+      </footer>
+    </div>
+
+    <script>
+      // GitHub Pages project sites live under /repo/, custom domains at /. Ask the
+      // installed worker for its scope first, then probe the first path segment.
+      (function () {
+        var links = document.querySelectorAll('[data-home-link]');
+        var path = location.pathname;
+
+        function applyHome(home) {
+          if (!home) return;
+          for (var index = 0; index < links.length; index += 1) links[index].setAttribute('href', home);
+        }
+
+        if (/\/404\.html$/.test(path)) {
+          applyHome(path.replace(/404\.html$/, ''));
+          return;
+        }
+
+        var segments = path.split('/').filter(Boolean);
+        if (segments.length === 0) return;
+        var candidate = '/' + segments[0] + '/';
+
+        function probe() {
+          try {
+            fetch(candidate, { method: 'HEAD', cache: 'no-store' })
+              .then(function (response) {
+                var type = response.headers.get('content-type') || '';
+                if (response.ok && type.indexOf('text/html') !== -1) applyHome(candidate);
+              })
+              .catch(function () {});
+          } catch (error) {
+            // Keep the relative default if the probe cannot run.
+          }
+        }
+
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker
+            .getRegistration()
+            .then(function (registration) {
+              var scope = registration && registration.scope;
+              if (scope && location.href.indexOf(scope) === 0) applyHome(scope);
+              else probe();
+            })
+            .catch(probe);
+        } else {
+          probe();
+        }
+      })();
+    </script>
+  </body>
+</html>

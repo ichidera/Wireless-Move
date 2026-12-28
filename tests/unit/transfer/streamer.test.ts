@@ -85,7 +85,9 @@ describe('streamFileToChannel', () => {
       expect(chunk.byteLength).toBeLessThanOrEqual(CHUNK_SIZE);
       expect(chunk.byteLength).toBeGreaterThan(0);
     }
-    expect(channel.joined()).toEqual(expected);
+    const joined = channel.joined();
+    expect(joined.byteLength).toBe(expected.byteLength);
+    expect(Buffer.compare(joined, expected), 'bytes delivered in order').toBe(0);
     // Never accumulates more than the high-water mark plus one in-flight chunk.
     expect(channel.peakBuffered).toBeLessThanOrEqual(HIGH_WATER_BYTES + CHUNK_SIZE);
     expect(sends).toBeGreaterThan(0);

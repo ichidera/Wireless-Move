@@ -58,5 +58,15 @@ test('the production build installs a service worker and opens from cache while 
   await expect(page.locator('.masthead .brand__name')).toHaveText('Wireless Move');
   await expect(page.locator('.room-chip')).toContainText('Room SAFE24');
 
+  // An unknown address offline gets the precached 404 page with a real 404 status.
+  const notFoundResponse = await page.goto('/a-route-that-does-not-exist');
+  expect(notFoundResponse?.status()).toBe(404);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Nothing’s at this address.');
+  const homeLink = page.getByRole('link', { name: 'Back to Wireless Move' });
+  await expect(homeLink).toHaveAttribute('href', /^https?:\/\/[^/]+\/$/);
+  await homeLink.click();
+  await expect(page.locator('.hero__title')).toHaveText('Send it across the room.');
+  await expect(page.locator('.masthead .brand__name')).toHaveText('Wireless Move');
+
   expectNoPageErrors(session);
 });

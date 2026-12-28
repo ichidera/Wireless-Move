@@ -1,4 +1,5 @@
 import { safeDownloadName } from '../core/format';
+import { getNativeDownloadBridge, type NativeDownloadBridge } from './native-app';
 
 export interface SaveableFile {
   name: string;
@@ -8,6 +9,36 @@ export interface SaveableFile {
 
 const REVOKE_DELAY_MS = 60_000;
 const MULTI_SAVE_GAP_MS = 240;
+const NATIVE_CHUNK_BYTES = 128 * 1024;
+const BASE64_BLOCK_BYTES = 0x8000;
+
+function bufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  for (let offset = 0; offset < bytes.length; offset += BASE64_BLOCK_BYTES) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + BASE64_BLOCK_BYTES));
+  }
+  return btoa(binary);
+}
+
+async function saveWithNativeBridge(bridge: NativeDownloadBridge, file: SaveableFile): Promise<void> {
+  const token = bridge.beginSave(safeDownloadName(file.name), file.type || 'application/octet-stream');
+  if (!token) throw new Error('The Android app could not open a download.');
+  let finished = false;
+  try {
+    for (let offset = 0; offset < file.blob.size; offset += NATIVE_CHUNK_BYTES) {
+      const buffer = await file.blob.slice(offset, offset + NATIVE_CHUNK_BYTES).arrayBuffer();
+      if (!bridge.appendSave(token, bufferToBase64(buffer))) {
+        throw new Error('The Android app could not write this file.');
+      }
+    }
+    const location = bridge.finishSave(token);
+    if (!location) throw new Error('The Android app could not finish saving this file.');
+    finished = true;
+  } finally {
+    if (!finished) bridge.cancelSave(token);
+  }
+}
 
 /** Triggers one browser download for a blob using a temporary object URL. */
 export function triggerDownload(file: SaveableFile, doc: Document = document): void {
@@ -26,6 +57,14 @@ export function triggerDownload(file: SaveableFile, doc: Document = document): v
 
 /** Saves several files one after another; browsers may ask to allow multiple downloads. */
 export async function saveFiles(files: SaveableFile[], doc: Document = document): Promise<void> {
+  const nativeBridge = getNativeDownloadBridge();
+  if (nativeBridge) {
+    for (const file of files) {
+      if (file) await saveWithNativeBridge(nativeBridge, file);
+    }
+    return;
+  }
+
   for (let index = 0; index < files.length; index += 1) {
     const file = files[index];
     if (!file) continue;

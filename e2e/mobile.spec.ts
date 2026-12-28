@@ -5,6 +5,7 @@ import {
   closeModal,
   expectNoPageErrors,
   launchApp,
+  openSettings,
   recordDownloads,
   stageFiles,
   waitForDownloads,
@@ -44,8 +45,9 @@ test('phone screens fit without sideways scrolling and surface incoming requests
   await Promise.all([desk.goto('/#room=HAND23'), phone.goto('/#room=HAND23')]);
   await Promise.all([waitForPeer(desk, 'Phone'), waitForPeer(phone, 'Desk')]);
 
-  // Phone-sized screens keep the app full-screen instead of offering the desktop corner window.
-  await expect(desk.locator('.masthead__pip')).toBeHidden();
+  // Phones get the corner window as an in-page overlay, with the header button kept visible.
+  await expect(desk.locator('.masthead__pip')).toBeVisible();
+  await expect(desk.locator('.masthead__pip')).toHaveAttribute('aria-label', 'Float in a corner window');
 
   for (const page of [desk, phone]) {
     await expectNoHorizontalOverflow(page);
@@ -117,6 +119,13 @@ test('offline pairing and a 320px header fit without sideways scrolling', async 
   await expectNoHorizontalOverflow(page);
   await closeModal(page);
 
+  // Touch browsers without an install prompt still get Add to Home screen guidance.
+  await openSettings(page);
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await expect(settings.locator('.settings-extra')).toContainText('Add to Home screen');
+  await expect(settings.locator('.settings-extra')).toContainText('floats a compact mini view');
+  await closeModal(page);
+
   // Even a 320px-wide screen keeps the masthead on one row.
   const tiny = await launchApp(browser, {
     name: 'Mini',
@@ -130,6 +139,7 @@ test('offline pairing and a 320px header fit without sideways scrolling', async 
   await expect(tinyPage.locator('.room-chip')).toContainText('Room HAND24');
   await expect(tinyPage.locator('.brand__text')).toBeHidden();
   await expect(tinyPage.locator('.masthead__how-icon')).toBeVisible();
+  await expect(tinyPage.locator('.masthead__pip')).toBeVisible();
   await expectInsideWidth(tinyPage, '.masthead__nav', SMALL_VIEWPORT.width);
   await expectNoHorizontalOverflow(tinyPage);
 

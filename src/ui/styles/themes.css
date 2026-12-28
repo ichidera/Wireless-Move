@@ -1,0 +1,160 @@
+/*
+ * Color palettes. `npm run not-found` inlines this file into the static 404
+ * page, so keep it to plain CSS custom properties on [data-theme] selectors.
+ */
+
+:root,
+[data-theme='paper'] {
+  color-scheme: light;
+
+  --paper: #f4efe4;
+  --paper-raised: #fbf8f0;
+  --paper-sunk: #ebe4d4;
+  --ink: #221b14;
+  --ink-soft: #6a5f51;
+  --ink-faint: #756959;
+  --rule: #d7cebc;
+  --rule-strong: #b6aa94;
+  --rule-ink: #2f261d;
+
+  --accent: #bd431f;
+  --accent-strong: #a53a18;
+  --accent-ink: #fff8ef;
+  --accent-wash: #f6ddcf;
+
+  --success: #35695a;
+  --success-wash: #d9e8e1;
+  --warn: #815c0d;
+  --warn-wash: #f3e5c6;
+  --danger: #a33022;
+  --danger-wash: #f3dad3;
+
+  --scrim: rgba(22, 16, 10, 0.5);
+  --shadow-print: 5px 5px 0 rgba(34, 27, 20, 0.13);
+  --shadow-lift: 2px 2px 0 rgba(34, 27, 20, 0.16);
+  --shadow-toast: 0 10px 28px -12px rgba(34, 27, 20, 0.4);
+}
+
+[data-theme='dusk'] {
+  color-scheme: dark;
+
+  --paper: #18140f;
+  --paper-raised: #211c15;
+  --paper-sunk: #13100c;
+  --ink: #f4ecde;
+  --ink-soft: #c4b7a2;
+  --ink-faint: #ad9f8a;
+  --rule: #483e31;
+  --rule-strong: #796a55;
+  --rule-ink: #e4d9c5;
+
+  --accent: #ee7b51;
+  --accent-strong: #f59a78;
+  --accent-ink: #1c130d;
+  --accent-wash: #3b2419;
+
+  --success: #8fc0aa;
+  --success-wash: #1c2d27;
+  --warn: #d8ad5a;
+  --warn-wash: #332818;
+  --danger: #e88679;
+  --danger-wash: #3a1f1a;
+
+  --scrim: rgba(0, 0, 0, 0.62);
+  --shadow-print: 5px 5px 0 rgba(0, 0, 0, 0.38);
+  --shadow-lift: 2px 2px 0 rgba(0, 0, 0, 0.42);
+  --shadow-toast: 0 10px 28px -12px rgba(0, 0, 0, 0.7);
+}
+
+[data-theme='airmail'] {
+  color-scheme: light;
+
+  --paper: #eef2f4;
+  --paper-raised: #f8faf9;
+  --paper-sunk: #e1e7ea;
+  --ink: #16222e;
+  --ink-soft: #4c5a66;
+  --ink-faint: #61707c;
+  --rule: #cbd6d9;
+  --rule-strong: #9fb0b6;
+  --rule-ink: #23313e;
+
+  --accent: #b33a2b;
+  --accent-strong: #922b1e;
+  --accent-ink: #faf6ee;
+  --accent-wash: #f1d8d0;
+
+  --success: #2d675d;
+  --success-wash: #d3e4df;
+  --warn: #806013;
+  --warn-wash: #f0e4c2;
+  --danger: #a12e20;
+  --danger-wash: #f2d7d0;
+
+  --scrim: rgba(14, 26, 38, 0.5);
+  --shadow-print: 5px 5px 0 rgba(22, 34, 46, 0.13);
+  --shadow-lift: 2px 2px 0 rgba(22, 34, 46, 0.16);
+  --shadow-toast: 0 10px 28px -12px rgba(22, 34, 46, 0.4);
+}
+
+[data-theme='field-notes'] {
+  color-scheme: light;
+
+  --paper: #eff0e4;
+  --paper-raised: #f8f8ef;
+  --paper-sunk: #e3e6d2;
+  --ink: #1f2a1d;
+  --ink-soft: #566150;
+  --ink-faint: #606c5a;
+  --rule: #cfd5bf;
+  --rule-strong: #a9b39a;
+  --rule-ink: #2b3826;
+
+  --accent: #9c5a12;
+  --accent-strong: #7c450b;
+  --accent-ink: #fff9ec;
+  --accent-wash: #f2e2c8;
+
+  --success: #2f6b4b;
+  --success-wash: #d8e8da;
+  --warn: #855f0d;
+  --warn-wash: #f2e5bf;
+  --danger: #9c3326;
+  --danger-wash: #f1d9d1;
+
+  --scrim: rgba(18, 28, 18, 0.5);
+  --shadow-print: 5px 5px 0 rgba(31, 42, 29, 0.13);
+  --shadow-lift: 2px 2px 0 rgba(31, 42, 29, 0.16);
+  --shadow-toast: 0 10px 28px -12px rgba(31, 42, 29, 0.4);
+}
+
+[data-theme='night-mail'] {
+  color-scheme: dark;
+
+  --paper: #10161f;
+  --paper-raised: #17202c;
+  --paper-sunk: #0b1017;
+  --ink: #f0ece1;
+  --ink-soft: #c1cbd6;
+  --ink-faint: #9fadb9;
+  --rule: #344354;
+  --rule-strong: #60748a;
+  --rule-ink: #dee5ec;
+
+  --accent: #efb35a;
+  --accent-strong: #f7c477;
+  --accent-ink: #1d1409;
+  --accent-wash: #3a2c17;
+
+  --success: #7fcfb2;
+  --success-wash: #17312b;
+  --warn: #e6c36a;
+  --warn-wash: #362d18;
+  --danger: #f08a7a;
+  --danger-wash: #3d211d;
+
+  --scrim: rgba(5, 8, 13, 0.65);
+  --shadow-print: 5px 5px 0 rgba(0, 0, 0, 0.4);
+  --shadow-lift: 2px 2px 0 rgba(0, 0, 0, 0.45);
+  --shadow-toast: 0 10px 28px -12px rgba(0, 0, 0, 0.75);
+}

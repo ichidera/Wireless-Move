@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   detectDevice,
+  formatAutomaticDeviceName,
+  generateWindowTag,
   isDeviceKind,
+  isWindowTag,
   sanitizeDeviceName,
 } from '../../../src/core/device';
 
@@ -31,7 +34,7 @@ describe('device detection', () => {
     expect(detectDevice('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0 Safari/537.36')).toMatchObject({
       kind: 'computer',
       os: 'Windows',
-      defaultName: 'Windows PC',
+      defaultName: 'Windows',
     });
     expect(detectDevice('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/130.0 Safari/537.36', 0)).toMatchObject({
       kind: 'computer',
@@ -44,9 +47,23 @@ describe('device detection', () => {
     });
     expect(detectDevice('Mozilla/5.0 (X11; Linux x86_64) Firefox/131.0')).toMatchObject({
       os: 'Linux',
-      defaultName: 'Linux PC',
+      defaultName: 'Linux',
     });
-    expect(detectDevice('')).toMatchObject({ kind: 'computer', defaultName: 'This device' });
+    expect(detectDevice('')).toMatchObject({ kind: 'computer', defaultName: 'Device' });
+  });
+
+  it('builds unambiguous per-window tags and automatic names', () => {
+    const tag = generateWindowTag((bytes) => bytes.fill(0));
+    expect(tag).toBe('AAAA');
+    expect(isWindowTag(tag)).toBe(true);
+    expect(isWindowTag('ABCD')).toBe(true);
+    expect(isWindowTag('AB0D')).toBe(false);
+    expect(isWindowTag('ABID')).toBe(false);
+    expect(isWindowTag('ABC')).toBe(false);
+    expect(generateWindowTag()).toMatch(/^[A-HJ-KM-NP-Z2-9]{4}$/);
+    expect(formatAutomaticDeviceName('Windows', 'K7Q2')).toBe('Windows K7Q2');
+    expect(formatAutomaticDeviceName('  Android phone  ', 'K7Q2')).toBe('Android phone K7Q2');
+    expect(formatAutomaticDeviceName('', 'K7Q2')).toBe('Device K7Q2');
   });
 
   it('sanitizes device names', () => {

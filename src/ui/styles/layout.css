@@ -398,11 +398,11 @@
   }
 
   .brand {
-    gap: 9px;
+    gap: 8px;
   }
 
   .brand__name {
-    font-size: 1.16rem;
+    font-size: 1.12rem;
   }
 
   .brand__sub {
@@ -414,11 +414,22 @@
     gap: 0;
   }
 
+  .masthead .icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+
   .room-chip {
-    margin-right: 2px;
-    padding: 5px 10px 5px 9px;
-    font-size: 12.5px;
-    gap: 6px;
+    margin-right: 0;
+    gap: 5px;
+    padding: 5px 8px;
+    font-size: 12px;
+  }
+
+  .room-chip__label {
+    max-width: 88px;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .room-chip__state {
@@ -431,11 +442,6 @@
 
   .masthead .masthead__how-icon {
     display: inline-flex;
-  }
-
-  /* Phones and narrow windows stay full-screen; the corner window is desktop-only. */
-  .masthead .masthead__pip {
-    display: none;
   }
 
   .site__main {
@@ -478,23 +484,31 @@
 }
 
 @media (max-width: 420px) {
+  .brand {
+    gap: 7px;
+  }
+
+  .brand > svg {
+    width: 32px;
+    height: 32px;
+  }
+
   .brand__name {
-    font-size: 1.05rem;
+    font-size: 1rem;
   }
 
-  .room-chip__label {
-    max-width: 110px;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .masthead .icon-btn {
+    width: 32px;
+    height: 32px;
   }
 
-  .icon-btn {
-    width: 34px;
-    height: 34px;
+  .room-chip {
+    gap: 4px;
+    padding: 4px 7px;
   }
 }
 
-@media (max-width: 354px) {
+@media (max-width: 380px) {
   .brand__text {
     display: none;
   }

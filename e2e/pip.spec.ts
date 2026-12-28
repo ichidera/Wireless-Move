@@ -8,6 +8,7 @@ import {
   recordDownloads,
   stageFiles,
   waitForDownloads,
+  waitForPeer,
 } from './helpers/app.ts';
 import { MockMqttBroker } from './helpers/mock-broker.ts';
 
@@ -118,6 +119,81 @@ test('the corner window shows live transfers, accepts them, and closes', async (
   await expect(reopenedButton).toHaveAttribute('aria-pressed', 'false');
 
   expectNoPageErrors(host, guest);
+});
+
+test('touch screens open the corner window as an in-page overlay and can accept files there', async (
+  { browser },
+  testInfo,
+) => {
+  const broker = new MockMqttBroker();
+  const desk = await launchApp(browser, { name: 'Desk', broker });
+  const phone = await launchApp(browser, {
+    name: 'Phone',
+    broker,
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  await Promise.all([desk.page.goto('/#room=WRAP23'), phone.page.goto('/#room=WRAP23')]);
+  await Promise.all([waitForPeer(desk.page, 'Phone'), waitForPeer(phone.page, 'Desk')]);
+
+  const pipButton = phone.page.locator('.masthead__pip');
+  await expect(pipButton).toBeVisible();
+  await pipButton.click();
+
+  // Touch devices stay in one page: no extra browser window or popup.
+  expect(phone.context.pages()).toHaveLength(1);
+  const overlay = phone.page.locator('.corner-float');
+  await expect(overlay).toBeVisible();
+  await expect(overlay).toHaveAttribute('role', 'dialog');
+  await expect(overlay).toHaveAttribute('aria-label', 'Corner window');
+  const mini = overlay.locator('.mini');
+  await expect(mini.locator('.mini__brand')).toContainText('Wireless Move');
+  await expect(mini.locator('.mini__room')).toContainText('Room WRAP23');
+  await expect(mini.locator('.mini__room')).toContainText('live');
+  await expect(mini.locator('.mini-peer.is-selected .mini-peer__name')).toHaveText('Desk');
+  await expect(phone.page.locator('.masthead__pip')).toHaveAttribute(
+    'aria-label',
+    'Close the corner window',
+  );
+  await expect(phone.page.locator('.masthead__pip')).toHaveAttribute('aria-pressed', 'true');
+
+  const box = await overlay.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(844);
+
+  const note = Buffer.from('Accepted from the mobile corner overlay.\n', 'utf8');
+  const received = recordDownloads(phone.page, testInfo.outputPath('overlay-received'));
+  await stageFiles(desk.page, [{ name: 'overlay-note.txt', mimeType: 'text/plain', buffer: note }]);
+  await clickSend(desk.page, 1);
+
+  const incoming = overlay.locator('.mini-transfer--incoming');
+  await expect(incoming).toBeVisible();
+  await expect(incoming.locator('.mini-transfer__title')).toHaveText('Desk');
+  await incoming.getByRole('button', { name: 'Accept', exact: true }).click();
+
+  const done = overlay.locator('.mini-transfer--done');
+  await expect(done).toBeVisible();
+  await expect(done.locator('.mini-transfer__title')).toHaveText('From Desk');
+  const saved = await waitForDownloads(received, 1);
+  expect(saved.get('overlay-note.txt')?.equals(note)).toBe(true);
+  await done.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(overlay.locator('.mini-transfer--done')).toHaveCount(0);
+
+  // Close from the mini view, reopen, then close from the header button.
+  await mini.getByRole('button', { name: 'Close corner window' }).click();
+  await expect(overlay).toHaveCount(0);
+  await expect(pipButton).toHaveAttribute('aria-pressed', 'false');
+  await pipButton.click();
+  await expect(overlay).toBeVisible();
+  await phone.page.getByRole('button', { name: 'Close the corner window' }).click();
+  await expect(overlay).toHaveCount(0);
+  await expect(pipButton).toHaveAttribute('aria-pressed', 'false');
+
+  expectNoPageErrors(desk, phone);
 });
 
 test('a compact popup is used when Document Picture-in-Picture is unavailable', async ({ browser }) => {

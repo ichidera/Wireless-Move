@@ -73,9 +73,9 @@ export function DropTray() {
       >
         <input
           ref={inputRef}
-          class="visually-hidden"
           type="file"
           multiple
+          hidden
           tabIndex={-1}
           aria-hidden="true"
           onChange={handleInput}

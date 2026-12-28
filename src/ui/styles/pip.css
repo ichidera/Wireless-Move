@@ -282,3 +282,56 @@
 .mini__veil {
   font-size: 1.1rem;
 }
+
+/* -------------------------------------------------------------------------- */
+/* In-page corner window (phones, tablets, narrow windows, blocked popups)   */
+
+.corner-float {
+  position: fixed;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 140;
+  width: min(344px, calc(100vw - 24px));
+  height: min(460px, calc(100vh - 112px));
+  height: min(460px, calc(100dvh - 112px));
+  overflow: hidden;
+  border: 1.5px solid var(--rule-ink);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+  box-shadow:
+    var(--shadow-toast),
+    var(--shadow-print);
+  animation: corner-float-in 200ms var(--ease-out);
+}
+
+.corner-float .mini {
+  height: 100%;
+}
+
+@keyframes corner-float-in {
+  from {
+    opacity: 0;
+    transform: translate(6px, 10px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+}
+
+@media (max-width: 760px) {
+  .corner-float {
+    right: max(8px, env(safe-area-inset-right));
+    bottom: max(8px, env(safe-area-inset-bottom));
+    width: min(344px, calc(100vw - 16px));
+    height: min(430px, calc(100vh - 104px));
+    height: min(430px, calc(100dvh - 104px));
+    border-radius: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .corner-float {
+    animation: none;
+  }
+}

@@ -138,9 +138,73 @@ test('device name changes reach peers and preferences survive a reload', async (
 
   const stored = await desk.evaluate(() => JSON.parse(localStorage.getItem('wireless-move:prefs:v1') ?? '{}'));
   expect(stored.deviceName).toBe('Studio Laptop');
+  expect(stored.deviceNameCustom).toBe(true);
   expect(stored.askBeforeReceiving).toBe(false);
 
+  // A custom name can be handed back to this window's automatic name.
+  await openSettings(desk);
+  const reset = desk.getByRole('button', { name: /Use automatic name \(/ });
+  await expect(reset).toBeVisible();
+  const autoName = /\((.+)\)/.exec(await reset.innerText())?.[1] ?? '';
+  expect(autoName).toMatch(/^(Windows|Linux|Mac|Device) [A-HJ-KM-NP-Z2-9]{4}$/);
+  await reset.click();
+  await expect(desk.locator('.toast', { hasText: 'Automatic device name restored.' })).toBeVisible();
+  await expect(desk.locator('.field__reset')).toHaveCount(0);
+  await closeModal(desk);
+  await expect(desk.locator('.device--self .device__name')).toHaveText(autoName);
+  await waitForPeer(phone, autoName);
+
+  const autoStored = await desk.evaluate(() => JSON.parse(localStorage.getItem('wireless-move:prefs:v1') ?? '{}'));
+  expect(autoStored.deviceNameCustom).toBe(false);
+  expect(autoStored.deviceName).toBeUndefined();
+
   expectNoPageErrors(host, guest);
+});
+
+test('automatic names use a device label and a per-window tag', async ({ browser }) => {
+  const broker = new MockMqttBroker();
+  const desk = await launchApp(browser, { broker });
+  const page = desk.page;
+  await page.goto('/#room=AUTN24');
+  await expect(page.locator('.section__meta').first()).toContainText('3 of 3 relays up');
+
+  const selfName = page.locator('.device--self .device__name');
+  await expect(selfName).toHaveText(/^(Windows|Linux|Mac|Device) [A-HJ-KM-NP-Z2-9]{4}$/);
+  const firstWindowName = await selfName.innerText();
+  expect(firstWindowName).not.toBe('Windows PC');
+
+  await openSettings(page);
+  await expect(page.locator('.field__hint')).toContainText(`Automatic for this window: ${firstWindowName}`);
+  await expect(page.locator('.field__reset')).toHaveCount(0);
+  await closeModal(page);
+
+  // A second window keeps its own tag, while reloading the first keeps its name.
+  const second = await desk.context.newPage();
+  await second.goto('/#room=AUTN24');
+  await expect(second.locator('.section__meta').first()).toContainText('3 of 3 relays up');
+  await expect(second.locator('.device--self .device__name')).toHaveText(
+    /^(Windows|Linux|Mac|Device) [A-HJ-KM-NP-Z2-9]{4}$/,
+  );
+  const secondWindowName = await second.locator('.device--self .device__name').innerText();
+  expect(secondWindowName).not.toBe(firstWindowName);
+
+  await page.reload();
+  await expect(page.locator('.device--self .device__name')).toHaveText(firstWindowName);
+  await second.close();
+
+  // Stored automatic preferences ignore any stale generic name.
+  const legacy = await launchApp(browser, {
+    broker,
+    prefs: { deviceName: 'Windows PC', deviceNameCustom: false, theme: 'dusk' },
+  });
+  await legacy.page.goto('/#room=AUTN25');
+  await expect(legacy.page.locator('.device--self .device__name')).toHaveText(
+    /^(Windows|Linux|Mac|Device) [A-HJ-KM-NP-Z2-9]{4}$/,
+  );
+  await expect(legacy.page.locator('.device--self .device__name')).not.toHaveText('Windows PC');
+  await expect(legacy.page.locator('html')).toHaveAttribute('data-theme', 'dusk');
+
+  expectNoPageErrors(desk, legacy);
 });
 
 test('modals trap focus, restore it on Escape, and explain the app', async ({ browser }) => {

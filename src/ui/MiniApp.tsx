@@ -216,7 +216,7 @@ export function MiniApp({ onCloseWindow }: MiniAppProps) {
         </span>
       </div>
 
-      <main class="mini__body">
+      <div class="mini__body">
         <section class="mini__devices" aria-label="Devices on this line">
           {connected.map((peer) => {
             const active = peer.id === selectedPeerId;
@@ -244,9 +244,9 @@ export function MiniApp({ onCloseWindow }: MiniAppProps) {
         <section class="mini__tray" aria-label="Files to send">
           <input
             ref={inputRef}
-            class="visually-hidden"
             type="file"
             multiple
+            hidden
             tabIndex={-1}
             aria-hidden="true"
             onChange={handleInput}
@@ -302,7 +302,7 @@ export function MiniApp({ onCloseWindow }: MiniAppProps) {
             transfers.slice(0, 4).map((batch) => <MiniTransfer key={batch.id} batch={batch} />)
           )}
         </section>
-      </main>
+      </div>
 
       {dragging && (
         <div class="tray__veil mini__veil" aria-hidden="true">

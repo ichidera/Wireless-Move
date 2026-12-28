@@ -7,6 +7,15 @@ const CACHE_PREFIX = 'wireless-move-';
 const CACHE_NAME = CACHE_PREFIX + VERSION;
 const SCOPE_URL = new URL('./', self.registration.scope);
 const INDEX_URL = new URL('./index.html', self.registration.scope).href;
+const NOT_FOUND_URL = new URL('./404.html', self.registration.scope).href;
+
+function isAppRoute(pathname) {
+  return (
+    pathname === SCOPE_URL.pathname ||
+    pathname === SCOPE_URL.pathname.replace(/\/$/, '') ||
+    pathname === new URL(INDEX_URL).pathname
+  );
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -51,11 +60,18 @@ self.addEventListener('fetch', (event) => {
         } catch {
           const cache = await caches.open(CACHE_NAME);
           // Hosts may send "Vary: Origin"; the shell is identical for every request.
-          return (
+          const shell =
             (await cache.match(INDEX_URL, { ignoreVary: true })) ||
-            (await cache.match(SCOPE_URL.href, { ignoreVary: true })) ||
-            Response.error()
-          );
+            (await cache.match(SCOPE_URL.href, { ignoreVary: true }));
+          if (isAppRoute(url.pathname)) return shell || Response.error();
+          const notFound = await cache.match(NOT_FOUND_URL, { ignoreVary: true });
+          if (!notFound) return shell || Response.error();
+          // Unknown addresses get the precached 404 page with a real 404 status.
+          return new Response(await notFound.blob(), {
+            status: 404,
+            statusText: 'Not Found',
+            headers: { 'Content-Type': 'text/html; charset=utf-8' },
+          });
         }
       })(),
     );

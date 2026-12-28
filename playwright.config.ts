@@ -2,9 +2,11 @@ import { defineConfig, devices } from '@playwright/test';
 import { E2E_BASE_URL } from './e2e/helpers/config.ts';
 
 const externalServer = Boolean(process.env.E2E_BASE_URL);
+const captureReadme = process.env.CAPTURE_README === '1';
 
 export default defineConfig({
   testDir: './e2e',
+  testIgnore: captureReadme ? undefined : ['**/readme-screenshots.spec.ts'],
   outputDir: 'test-results',
   timeout: 90_000,
   expect: { timeout: 10_000 },

@@ -5,6 +5,8 @@ export const APP_VERSION: string = typeof __APP_VERSION__ === 'string' ? __APP_V
 
 export const STORAGE_KEYS = {
   prefs: 'wireless-move:prefs:v1',
+  /** Per-tab tag so unedited windows on the same computer get distinct names. */
+  windowName: 'wireless-move:window-name:v1',
 } as const;
 
 const BROKER_URL = /^wss?:\/\/\S+$/;

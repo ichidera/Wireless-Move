@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'preact/hooks';
 import { detectDevice, type DeviceKind } from '../core/device';
 import { randomId } from '../core/ids';
-import { isCornerWindowSupported } from '../features/pip/document-pip';
+import {
+  getCornerWindowMode,
+  isCornerWindowSupported,
+  type CornerWindowMode,
+} from '../features/pip/document-pip';
 import type { TransferBatchView } from '../transfer/transfer-manager';
 import { APP_VERSION } from './config';
 import { loadPrefs, type Prefs } from './prefs';
+import { resolveTheme, systemPrefersDark, type ResolvedTheme } from './themes';
 
 export type ModalKind = 'none' | 'room' | 'settings' | 'offline' | 'how';
 
@@ -53,12 +58,14 @@ export interface WakeLockView {
 export interface PipView {
   supported: boolean;
   open: boolean;
+  mode: CornerWindowMode;
 }
 
 export interface AppState {
   booted: boolean;
   identity: { id: string; name: string; kind: DeviceKind };
   prefs: Prefs;
+  resolvedTheme: ResolvedTheme;
   room: RoomView;
   signaling: SignalingView;
   peers: PeerView[];
@@ -75,11 +82,12 @@ export interface AppState {
 
 function createInitialState(): AppState {
   const profile = detectDevice();
-  const prefs = loadPrefs(profile.defaultName);
+  const prefs = loadPrefs(profile);
   return {
     booted: false,
     identity: { id: randomId(8), name: prefs.deviceName, kind: profile.kind },
     prefs,
+    resolvedTheme: resolveTheme(prefs.theme, systemPrefersDark()),
     room: { mode: 'nearby', code: null, status: 'connecting', notice: null },
     signaling: { online: false, connected: 0, connecting: 0, total: 0 },
     peers: [],
@@ -87,7 +95,11 @@ function createInitialState(): AppState {
     staged: [],
     transfers: [],
     wakeLock: { supported: typeof navigator !== 'undefined' && 'wakeLock' in navigator, active: false },
-    pip: { supported: typeof window !== 'undefined' && isCornerWindowSupported(), open: false },
+    pip: {
+      supported: typeof window !== 'undefined' && isCornerWindowSupported(),
+      open: false,
+      mode: typeof window !== 'undefined' ? getCornerWindowMode() : 'overlay',
+    },
     modal: 'none',
     toasts: [],
     installPromptAvailable: false,

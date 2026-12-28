@@ -25,6 +25,7 @@ import { PeerMesh, type PeerIdentity, type PeerSnapshot } from '../webrtc/peer-m
 import { LIMITS, resolveSignalBrokers } from './config';
 import { savePrefs, type Prefs } from './prefs';
 import { store, type ModalKind, type PeerView, type RoomView, type ToastView } from './store';
+import { applyThemeToDocument, isThemePref } from './themes';
 
 const STUN_TIMEOUT_MS = 4_500;
 const TOAST_TTL_MS = 4_200;
@@ -55,6 +56,7 @@ export class AppController {
   private pendingProbe: PublicIpv4Probe | null = null;
   private roomGeneration = 0;
   private started = false;
+  private colorSchemeQuery: MediaQueryList | null = null;
   private readonly toastTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private installPromptEvent: BeforeInstallPromptEvent | null = null;
 
@@ -95,6 +97,8 @@ export class AppController {
     if (this.started) return;
     this.started = true;
 
+    this.applyTheme();
+    this.watchColorScheme();
     window.addEventListener('hashchange', this.handleHashChange);
     window.addEventListener('pagehide', this.handlePageHide);
     window.addEventListener('beforeinstallprompt', this.handleBeforeInstallPrompt);
@@ -125,6 +129,21 @@ export class AppController {
     // A persisted page lives on in the back-forward cache and can be restored.
     if (!event.persisted) this.mesh.shutdown();
   };
+
+  private readonly handleColorSchemeChange = (): void => {
+    if (this.prefs.theme === 'auto') this.applyTheme();
+  };
+
+  private applyTheme(): void {
+    const resolvedTheme = applyThemeToDocument(this.prefs.theme);
+    store.setState({ resolvedTheme });
+  }
+
+  private watchColorScheme(): void {
+    if (typeof window.matchMedia !== 'function') return;
+    this.colorSchemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    this.colorSchemeQuery.addEventListener?.('change', this.handleColorSchemeChange);
+  }
 
   private readonly handleBeforeInstallPrompt = (event: Event): void => {
     if (!isBeforeInstallPromptEvent(event)) return;
@@ -457,19 +476,22 @@ export class AppController {
   updatePrefs(patch: Partial<Prefs>): void {
     const before = this.prefs;
     const next: Prefs = { ...before };
+    if (isThemePref(patch.theme)) next.theme = patch.theme;
     if (typeof patch.keepAwake === 'boolean') next.keepAwake = patch.keepAwake;
     if (typeof patch.askBeforeReceiving === 'boolean') next.askBeforeReceiving = patch.askBeforeReceiving;
     if (typeof patch.autoSave === 'boolean') next.autoSave = patch.autoSave;
     if (patch.deviceName !== undefined) {
-      next.deviceName = sanitizeDeviceName(patch.deviceName) ?? before.deviceName;
+      const clean = sanitizeDeviceName(patch.deviceName);
+      if (clean) {
+        next.deviceName = clean;
+        next.deviceNameCustom = true;
+      }
     }
     this.prefs = next;
     savePrefs(next);
 
-    if (next.deviceName !== before.deviceName) {
-      this.identity.name = next.deviceName;
-      this.mesh.updateIdentity({ name: next.deviceName });
-    }
+    if (next.theme !== before.theme) this.applyTheme();
+    if (next.deviceName !== before.deviceName) this.applyDeviceName(next.deviceName);
     if (next.keepAwake !== before.keepAwake) {
       this.wakeKeeper.setEnabled(next.keepAwake);
     }
@@ -477,6 +499,30 @@ export class AppController {
       prefs: next,
       identity: { ...store.getState().identity, name: this.identity.name },
     });
+  }
+
+  /** Restores this window's generated name after a custom name was saved. */
+  useAutomaticDeviceName(): void {
+    const before = this.prefs;
+    if (!before.deviceNameCustom) return;
+    const next: Prefs = {
+      ...before,
+      deviceName: before.autoDeviceName,
+      deviceNameCustom: false,
+    };
+    this.prefs = next;
+    savePrefs(next);
+    this.applyDeviceName(next.deviceName);
+    store.setState({
+      prefs: next,
+      identity: { ...store.getState().identity, name: this.identity.name },
+    });
+    this.toast('Automatic device name restored.', 'success');
+  }
+
+  private applyDeviceName(name: string): void {
+    this.identity.name = name;
+    this.mesh.updateIdentity({ name });
   }
 
   // ---------------------------------------------------------------------------

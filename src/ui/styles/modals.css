@@ -7,7 +7,7 @@
   justify-content: center;
   padding: 20px;
   overflow-y: auto;
-  background: rgba(22, 16, 10, 0.5);
+  background: var(--scrim);
 }
 
 .modal {
@@ -130,6 +130,22 @@
   font-size: 12.5px;
   line-height: 1.4;
   color: var(--ink-faint);
+}
+
+.field__reset {
+  align-self: flex-start;
+  color: var(--accent-strong);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.field__reset:hover {
+  color: var(--ink);
 }
 
 .field__row {
@@ -356,6 +372,176 @@
 /* -------------------------------------------------------------------------- */
 /* Settings modal                                                             */
 
+.theme-field {
+  min-width: 0;
+  margin: 16px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.theme-field legend {
+  padding: 0;
+}
+
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 9px;
+}
+
+.theme-option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1px;
+  min-width: 0;
+  padding: 6px 6px 7px;
+  border: 1.5px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast),
+    box-shadow var(--dur-fast),
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.theme-option:hover {
+  border-color: var(--rule-strong);
+  transform: translateY(-1px);
+}
+
+.theme-option.is-selected {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-lift);
+}
+
+.theme-option.is-selected::after {
+  content: '✓';
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--paper-raised);
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--font-sans);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.theme-option input {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.theme-option:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.theme-swatch {
+  position: relative;
+  display: block;
+  height: 42px;
+  margin-bottom: 5px;
+  overflow: hidden;
+  border: 1.5px solid var(--rule-ink);
+  border-radius: 4px;
+  background: var(--paper);
+}
+
+.theme-swatch__lines {
+  position: absolute;
+  top: 9px;
+  left: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.theme-swatch__lines i {
+  display: block;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+
+.theme-swatch__lines i:first-child {
+  width: 32px;
+}
+
+.theme-swatch__lines i:last-child {
+  width: 20px;
+  opacity: 0.5;
+}
+
+.theme-swatch__stamp {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.theme-swatch--auto {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 0;
+  background: var(--paper-sunk);
+}
+
+.theme-swatch--auto .theme-swatch__half {
+  position: relative;
+  display: block;
+  background: var(--paper);
+}
+
+.theme-swatch--auto .theme-swatch__half + .theme-swatch__half {
+  border-left: 1.5px solid var(--rule-ink);
+}
+
+.theme-swatch--auto .theme-swatch__half::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+  transform: translate(-50%, -50%);
+}
+
+.theme-option__name {
+  font-size: 12.5px;
+  font-weight: 650;
+  line-height: 1.25;
+  text-align: left;
+}
+
+.theme-option__hint {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--ink-soft);
+  text-align: left;
+}
+
 .settings-list {
   display: flex;
   flex-direction: column;
@@ -429,7 +615,7 @@
 }
 
 .switch:disabled {
-  opacity: 0.45;
+  opacity: 0.6;
 }
 
 .settings-extra {
@@ -545,7 +731,7 @@
 }
 
 .pair-choice:disabled {
-  opacity: 0.5;
+  opacity: 0.65;
 }
 
 .pair-choice__num {
@@ -826,6 +1012,10 @@
   .room-share,
   .pair-share {
     grid-template-columns: 1fr;
+  }
+
+  .theme-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .qr-frame {

@@ -8,8 +8,65 @@
       name="description"
       content="Send files straight from one device to another over your own network. No accounts, no uploads, no cloud."
     />
+    <link rel="canonical" href="__SITE_URL__" />
+    <meta name="application-name" content="Wireless Move" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:site_name" content="Wireless Move" />
+    <meta property="og:title" content="Wireless Move — send files across the room" />
+    <meta
+      property="og:description"
+      content="Send files straight from one device to another over your own network. No accounts, no uploads, no cloud."
+    />
+    <meta property="og:url" content="__SITE_URL__" />
+    <meta property="og:image" content="__SOCIAL_IMAGE_URL__" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Wireless Move — send it across the room. Files go straight from browser to browser. No accounts. No uploads. No cloud."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Wireless Move — send files across the room" />
+    <meta
+      name="twitter:description"
+      content="Send files straight from one device to another over your own network. No accounts, no uploads, no cloud."
+    />
+    <meta name="twitter:image" content="__SOCIAL_IMAGE_URL__" />
+    <meta
+      name="twitter:image:alt"
+      content="Wireless Move — send it across the room. Files go straight from browser to browser. No accounts. No uploads. No cloud."
+    />
     <meta name="theme-color" content="#F4EFE4" />
     <meta name="color-scheme" content="light dark" />
+    <script>
+      // Apply the saved palette before the module stylesheet loads to avoid a flash.
+      (function () {
+        var resolved = ['paper', 'dusk', 'airmail', 'field-notes', 'night-mail'];
+        var colors = {
+          paper: '#f4efe4',
+          dusk: '#18140f',
+          airmail: '#eef2f4',
+          'field-notes': '#eff0e4',
+          'night-mail': '#10161f',
+        };
+        var theme = null;
+        try {
+          var stored = JSON.parse(localStorage.getItem('wireless-move:prefs:v1') || 'null');
+          if (stored && resolved.indexOf(stored.theme) !== -1) theme = stored.theme;
+        } catch (error) {
+          // Unreadable storage falls back to the system preference.
+        }
+        if (!theme) {
+          theme =
+            window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dusk' : 'paper';
+        }
+        document.documentElement.dataset.theme = theme;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', colors[theme]);
+      })();
+    </script>
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Move" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
