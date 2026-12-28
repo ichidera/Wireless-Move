@@ -18,8 +18,10 @@ Open the app in two browser tabs or on two devices on the same network. For phon
 
 ```bash
 npm run check      # typecheck + unit tests + production build
-npm run test:e2e   # end-to-end browser tests (first run: npx playwright install chromium)
+npm run test:e2e   # browser tests against the production preview (first run: npx playwright install chromium)
 ```
+
+The browser suite starts its own preview server and mocks the MQTT signaling broker in memory, so it works offline and touches no live infrastructure. When adding a browser test, use the shared helpers in `e2e/helpers/` and keep external WebSockets mocked or blocked. A separate, opt-in live check against public brokers is available with `LIVE_MQTT=1 npx vitest run tests/unit/signaling/mqtt-live.test.ts`.
 
 Let's keep the project healthy:
 
