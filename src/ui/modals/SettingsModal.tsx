@@ -4,6 +4,10 @@ import { useAppState } from '../../app/store';
 import { DEVICE_NAME_MAX_LENGTH, sanitizeDeviceName } from '../../core/device';
 import { isNativeShell } from '../../features/native-app';
 import { isStandaloneDisplayMode, isTouchFirstDevice } from '../../features/pwa';
+import type { IcePrefs } from '../../signaling/ice';
+import { identityFingerprint } from '../../trust/identity';
+import { formatTrustDate, trustStateFor } from '../../trust/trust';
+import { IconShield } from '../icons';
 import { ThemePicker } from '../ThemePicker';
 import { Modal } from './Modal';
 
@@ -37,13 +41,23 @@ function ToggleRow({ label, hint, checked, disabled = false, onChange }: ToggleR
   );
 }
 
+const EMPTY_RELAYS: IcePrefs = {
+  stunUrls: '',
+  turnUrls: '',
+  turnUsername: '',
+  turnCredential: '',
+};
+
 export function SettingsModal() {
   const prefs = useAppState((state) => state.prefs);
   const wakeLock = useAppState((state) => state.wakeLock);
   const pip = useAppState((state) => state.pip);
   const installAvailable = useAppState((state) => state.installPromptAvailable);
   const version = useAppState((state) => state.version);
+  const persistentIdentity = useAppState((state) => state.persistentIdentity);
+  const trustedDevices = useAppState((state) => state.trustedDevices);
   const [name, setName] = useState(prefs.deviceName);
+  const [relays, setRelays] = useState<IcePrefs>(prefs.ice);
   const installed = isStandaloneDisplayMode();
   const nativeShell = isNativeShell();
   const showInstallHelp = !installed && !installAvailable && isTouchFirstDevice();
@@ -51,6 +65,10 @@ export function SettingsModal() {
   useEffect(() => {
     setName(prefs.deviceName);
   }, [prefs.deviceName]);
+
+  useEffect(() => {
+    setRelays(prefs.ice);
+  }, [prefs.ice.stunUrls, prefs.ice.turnUrls, prefs.ice.turnUsername, prefs.ice.turnCredential]);
 
   const commitName = () => {
     const clean = sanitizeDeviceName(name);
@@ -67,6 +85,16 @@ export function SettingsModal() {
 
   const useAutomaticName = () => {
     controller.useAutomaticDeviceName();
+  };
+
+  const saveRelays = (event: Event) => {
+    event.preventDefault();
+    controller.updateIcePrefs(relays);
+  };
+
+  const clearRelays = () => {
+    setRelays(EMPTY_RELAYS);
+    controller.updateIcePrefs(EMPTY_RELAYS);
   };
 
   const wakeHint = !wakeLock.supported
@@ -170,6 +198,170 @@ export function SettingsModal() {
           {pip.supported && <p class="modal__text">{cornerHint}</p>}
         </div>
       )}
+
+      <section class="settings-section" aria-labelledby="identity-settings-title">
+        <h3 class="settings-section__title" id="identity-settings-title">
+          <IconShield size={17} /> Device identity
+        </h3>
+        {persistentIdentity ? (
+          <>
+            <p class="settings-section__hint">
+              This browser signs every connection with a persistent private key. Other devices verify it before
+              transfers, so a reload or reconnect stays the same device.
+            </p>
+            <div class="identity-card">
+              <span class="identity-card__label">Key fingerprint</span>
+              <code class="identity-fingerprint" data-identity-id={persistentIdentity.identityId}>
+                {persistentIdentity.fingerprint}
+              </code>
+            </div>
+          </>
+        ) : (
+          <p class="settings-section__hint">
+            Device identity is unavailable in this browser session, so connections cannot be verified or
+            remembered.
+          </p>
+        )}
+      </section>
+
+      <section class="settings-section" aria-labelledby="trusted-settings-title">
+        <h3 class="settings-section__title" id="trusted-settings-title">
+          Trusted devices
+          {trustedDevices.length > 0 && <span class="settings-section__count">{trustedDevices.length}</span>}
+        </h3>
+        {trustedDevices.length === 0 ? (
+          <p class="settings-section__hint">
+            No trusted devices yet. Trust a connected device for 30 days from its card on the line; forgetting a
+            device removes it from this list.
+          </p>
+        ) : (
+          <ul class="trust-list">
+            {trustedDevices.map((record) => {
+              const state = trustStateFor(record);
+              const fingerprint = identityFingerprint(record.identityId);
+              return (
+                <li class="trust-item" key={record.identityId}>
+                  <div class="trust-item__body">
+                    <div class="trust-item__head">
+                      <span class="trust-item__name">{record.name}</span>
+                      <span class={`trust-badge trust-badge--${state}`}>
+                        {state === 'trusted' ? 'Trusted' : 'Expired'}
+                      </span>
+                    </div>
+                    <span class="trust-item__meta">
+                      <span class="mono">{fingerprint}</span> ·{' '}
+                      {state === 'trusted'
+                        ? `Trusted until ${formatTrustDate(record.expiresAt)}`
+                        : `Expired ${formatTrustDate(record.expiresAt)}`}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    class="btn btn--quiet btn--small"
+                    aria-label={`Forget ${record.name}`}
+                    onClick={() => controller.forgetTrustedDevice(record.identityId)}
+                  >
+                    Forget
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      <section class="settings-section" aria-labelledby="relay-settings-title">
+        <h3 class="settings-section__title" id="relay-settings-title">
+          Connection relays (ICE)
+        </h3>
+        <p class="settings-section__hint">
+          Leave these blank to use the built-in STUN servers and any build defaults. A TURN relay helps devices
+          connect across strict firewalls; settings apply to new connections and stay in this browser.
+        </p>
+        <form class="relay-form" onSubmit={saveRelays}>
+          <label class="field relay-form__full" for="relay-stun-urls">
+            <span class="field__label">STUN URLs</span>
+            <input
+              id="relay-stun-urls"
+              name="stunUrls"
+              class="input"
+              type="text"
+              aria-label="STUN URLs"
+              value={relays.stunUrls}
+              placeholder="stun:stun.cloudflare.com:3478"
+              spellcheck={false}
+              autoComplete="off"
+              onInput={(event) =>
+                setRelays((current) => ({ ...current, stunUrls: (event.currentTarget as HTMLInputElement).value }))
+              }
+            />
+            <span class="relay-field__hint">Comma-separated stun: or stuns: addresses.</span>
+          </label>
+          <label class="field relay-form__full" for="relay-turn-urls">
+            <span class="field__label">TURN URLs</span>
+            <input
+              id="relay-turn-urls"
+              name="turnUrls"
+              class="input"
+              type="text"
+              aria-label="TURN URLs"
+              value={relays.turnUrls}
+              placeholder="turn:relay.example.com:3478"
+              spellcheck={false}
+              autoComplete="off"
+              onInput={(event) =>
+                setRelays((current) => ({ ...current, turnUrls: (event.currentTarget as HTMLInputElement).value }))
+              }
+            />
+            <span class="relay-field__hint">Comma-separated turn: or turns: relay addresses. Optional.</span>
+          </label>
+          <label class="field" for="relay-turn-username">
+            <span class="field__label">TURN username</span>
+            <input
+              id="relay-turn-username"
+              name="turnUsername"
+              class="input"
+              type="text"
+              aria-label="TURN username"
+              value={relays.turnUsername}
+              autoComplete="off"
+              spellcheck={false}
+              onInput={(event) =>
+                setRelays((current) => ({
+                  ...current,
+                  turnUsername: (event.currentTarget as HTMLInputElement).value,
+                }))
+              }
+            />
+          </label>
+          <label class="field" for="relay-turn-credential">
+            <span class="field__label">TURN credential</span>
+            <input
+              id="relay-turn-credential"
+              name="turnCredential"
+              class="input"
+              type="password"
+              aria-label="TURN credential"
+              value={relays.turnCredential}
+              autoComplete="off"
+              onInput={(event) =>
+                setRelays((current) => ({
+                  ...current,
+                  turnCredential: (event.currentTarget as HTMLInputElement).value,
+                }))
+              }
+            />
+          </label>
+          <div class="relay-form__actions relay-form__full">
+            <button type="submit" class="btn btn--ghost btn--small">
+              Save relays
+            </button>
+            <button type="button" class="btn btn--quiet btn--small" onClick={clearRelays}>
+              Clear relays
+            </button>
+          </div>
+        </form>
+      </section>
 
       <p class="settings-about">
         Wireless Move <span class="mono">v{version}</span> · Apache-2.0 · No accounts, no uploads.

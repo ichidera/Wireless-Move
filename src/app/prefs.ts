@@ -5,6 +5,7 @@ import {
   sanitizeDeviceName,
   type DeviceProfile,
 } from '../core/device';
+import { DEFAULT_ICE_PREFS, sanitizeIcePrefs, type IcePrefs } from '../signaling/ice';
 import { STORAGE_KEYS } from './config';
 import { isThemePref, type ThemePref } from './themes';
 
@@ -18,6 +19,7 @@ export interface Prefs {
   keepAwake: boolean;
   askBeforeReceiving: boolean;
   autoSave: boolean;
+  ice: IcePrefs;
 }
 
 export const DEFAULT_PREFS: Omit<Prefs, 'deviceName' | 'autoDeviceName' | 'deviceNameCustom'> = {
@@ -25,6 +27,7 @@ export const DEFAULT_PREFS: Omit<Prefs, 'deviceName' | 'autoDeviceName' | 'devic
   keepAwake: true,
   askBeforeReceiving: true,
   autoSave: true,
+  ice: DEFAULT_ICE_PREFS,
 };
 
 export interface StorageLike {
@@ -98,6 +101,7 @@ export function loadPrefs(
   const autoDeviceName = resolveAutoDeviceName(profile, session);
   const fallback: Prefs = {
     ...DEFAULT_PREFS,
+    ice: { ...DEFAULT_ICE_PREFS },
     deviceName: autoDeviceName,
     autoDeviceName,
     deviceNameCustom: false,
@@ -130,6 +134,7 @@ export function loadPrefs(
           ? record.askBeforeReceiving
           : fallback.askBeforeReceiving,
       autoSave: typeof record.autoSave === 'boolean' ? record.autoSave : fallback.autoSave,
+      ice: record.ice ? sanitizeIcePrefs(record.ice) : { ...DEFAULT_ICE_PREFS },
     };
   } catch {
     return fallback;
@@ -144,6 +149,7 @@ export function savePrefs(prefs: Prefs, storage: StorageLike | null = browserSto
     keepAwake: prefs.keepAwake,
     askBeforeReceiving: prefs.askBeforeReceiving,
     autoSave: prefs.autoSave,
+    ice: prefs.ice,
   };
   // Automatic names belong to one window, so only edited names are shared.
   if (prefs.deviceNameCustom) record.deviceName = prefs.deviceName;

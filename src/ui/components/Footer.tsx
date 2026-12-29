@@ -1,6 +1,6 @@
 import { controller } from '../../app/controller';
 import { useAppState } from '../../app/store';
-import { Logo } from '../icons';
+import { IconHistory, Logo } from '../icons';
 
 export function Footer() {
   const version = useAppState((state) => state.version);
@@ -28,6 +28,9 @@ export function Footer() {
         </button>
         <button type="button" class="btn btn--quiet btn--small" onClick={() => controller.openModal('room')}>
           Room &amp; QR
+        </button>
+        <button type="button" class="btn btn--quiet btn--small" onClick={() => controller.openModal('history')}>
+          <IconHistory size={15} /> History
         </button>
       </div>
     </footer>

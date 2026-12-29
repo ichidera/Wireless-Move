@@ -8,6 +8,8 @@
     <meta name="robots" content="noindex" />
     <meta name="theme-color" content="#F4EFE4" />
     <meta name="color-scheme" content="light dark" />
+    <!-- Inline favicons keep working at any nested 404 path without a network request. -->
+    <!-- __FAVICON_LINKS__ -->
     <script>
       // Keep the static page in step with the palette saved by the app.
       (function () {
@@ -77,7 +79,7 @@
         justify-content: center;
         gap: 22px;
         width: 100%;
-        max-width: 700px;
+        max-width: 940px;
         min-height: 100vh;
         min-height: 100dvh;
         margin: 0 auto;
@@ -143,7 +145,18 @@
         justify-content: space-between;
         flex-wrap: wrap;
         gap: 14px 18px;
-        margin-bottom: 20px;
+        margin-bottom: 24px;
+      }
+
+      .letter__body {
+        display: grid;
+        grid-template-columns: minmax(0, 1.08fr) minmax(220px, 0.92fr);
+        grid-template-areas:
+          'title mascot'
+          'lede mascot'
+          'actions mascot';
+        column-gap: clamp(22px, 4vw, 42px);
+        align-items: center;
       }
 
       .eyebrow {
@@ -186,17 +199,20 @@
       }
 
       h1 {
-        max-width: 13ch;
+        grid-area: title;
+        align-self: end;
+        max-width: 12ch;
         margin: 0 0 14px;
         font-family: var(--font-display);
-        font-size: clamp(2.3rem, 6.5vw, 3.55rem);
+        font-size: clamp(2.25rem, 5.4vw, 3.45rem);
         font-weight: 600;
         letter-spacing: -0.025em;
         line-height: 1.02;
       }
 
       .lede {
-        max-width: 48ch;
+        grid-area: lede;
+        max-width: 46ch;
         margin: 0;
         color: var(--ink-soft);
         font-size: clamp(1rem, 2.2vw, 1.08rem);
@@ -204,11 +220,53 @@
       }
 
       .actions {
+        grid-area: actions;
+        align-self: start;
         display: flex;
         align-items: center;
         flex-wrap: wrap;
         gap: 10px 16px;
         margin-top: 26px;
+      }
+
+      .mascot {
+        grid-area: mascot;
+        align-self: center;
+        justify-self: end;
+        width: 100%;
+        max-width: 350px;
+        margin: 0;
+        transform: rotate(1.1deg);
+      }
+
+      .mascot__frame {
+        padding: 8px;
+        border: 1.5px solid var(--rule-ink);
+        border-radius: calc(var(--radius-sm) + 4px);
+        background: var(--paper);
+        box-shadow: var(--shadow-lift);
+      }
+
+      .mascot__frame img {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 1 / 1;
+        object-fit: cover;
+        border-radius: calc(var(--radius-sm) - 1px);
+        background: var(--paper-sunk);
+      }
+
+      .mascot__caption {
+        margin-top: 12px;
+        color: var(--ink-soft);
+        font-family: var(--font-mono);
+        font-size: 10px;
+        font-weight: 500;
+        letter-spacing: 0.12em;
+        line-height: 1.45;
+        text-align: center;
+        text-transform: uppercase;
       }
 
       .button {
@@ -253,45 +311,6 @@
         font-size: 13px;
       }
 
-      .notice {
-        display: flex;
-        align-items: flex-start;
-        gap: 11px;
-        margin-top: 28px;
-        padding: 13px 15px;
-        border: 1.5px dashed var(--rule-strong);
-        border-radius: 10px;
-        background: var(--paper);
-        color: var(--ink-soft);
-        font-size: 13px;
-        line-height: 1.5;
-      }
-
-      .notice__icon {
-        display: grid;
-        place-items: center;
-        flex: none;
-        width: 22px;
-        height: 22px;
-        margin-top: 1px;
-        border: 1.5px solid var(--rule-strong);
-        border-radius: 50%;
-        color: var(--accent-strong);
-        font-family: var(--font-mono);
-        font-size: 12px;
-        font-weight: 600;
-        line-height: 1;
-      }
-
-      .notice p {
-        margin: 0;
-      }
-
-      .notice strong {
-        color: var(--ink);
-        font-weight: 650;
-      }
-
       .foot {
         display: flex;
         align-items: center;
@@ -305,6 +324,32 @@
 
       .foot__dot {
         color: var(--rule-strong);
+      }
+
+      @media (max-width: 720px) {
+        .letter__body {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-areas:
+            'title'
+            'lede'
+            'mascot'
+            'actions';
+        }
+
+        h1 {
+          max-width: 13ch;
+        }
+
+        .mascot {
+          justify-self: center;
+          width: min(276px, 74vw);
+          margin-top: 22px;
+          transform: rotate(0.8deg);
+        }
+
+        .actions {
+          margin-top: 22px;
+        }
       }
 
       @media (max-width: 480px) {
@@ -329,16 +374,11 @@
         .actions {
           align-items: stretch;
           flex-direction: column;
-          margin-top: 22px;
+          margin-top: 20px;
         }
 
         .actions__note {
           text-align: center;
-        }
-
-        .notice {
-          margin-top: 22px;
-          padding: 12px 13px;
         }
       }
 
@@ -375,23 +415,30 @@
           </div>
         </div>
 
-        <h1 id="not-found-title">Nothing’s at this address.</h1>
-        <p class="lede">
-          The link you followed doesn’t lead anywhere — a mistyped address, or maybe the page moved on. Nothing was
-          sent, and your files are still safe on your own device.
-        </p>
-
-        <div class="actions">
-          <a class="button" href="./" data-home-link>Back to Wireless Move</a>
-          <span class="actions__note">The app opens right where you left it.</span>
-        </div>
-
-        <div class="notice">
-          <span class="notice__icon" aria-hidden="true">↩</span>
-          <p>
-            <strong>Even offline, this notice arrives.</strong> The 404 page is kept with the app in your browser, so a
-            wrong turn never leaves you stranded without a signal.
+        <div class="letter__body">
+          <h1 id="not-found-title">Nothing’s at this address.</h1>
+          <p class="lede">
+            The link you followed doesn’t lead anywhere — a mistyped address, or maybe the page moved on. Nothing was
+            sent, and your files are still safe on your own device.
           </p>
+
+          <figure class="mascot">
+            <div class="mascot__frame">
+              <img
+                src="__NOT_FOUND_MASCOT__"
+                width="768"
+                height="768"
+                decoding="async"
+                alt="A puzzled chipmunk postal carrier in a blue cap and orange vest holds a rolled-up “Return to sender” notice beside a 404 mailbox and a tag reading “No such address”."
+              />
+            </div>
+            <figcaption class="mascot__caption">Postmouse on duty · No such address</figcaption>
+          </figure>
+
+          <div class="actions">
+            <a class="button" href="./" data-home-link>Back to Wireless Move</a>
+            <span class="actions__note">The app opens right where you left it.</span>
+          </div>
         </div>
       </main>
 
@@ -429,8 +476,11 @@
               .then(function (response) {
                 var type = response.headers.get('content-type') || '';
                 if (response.ok && type.indexOf('text/html') !== -1) applyHome(candidate);
+                else applyHome('/');
               })
-              .catch(function () {});
+              .catch(function () {
+                applyHome('/');
+              });
           } catch (error) {
             // Keep the relative default if the probe cannot run.
           }

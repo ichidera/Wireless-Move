@@ -293,3 +293,22 @@ export function IconTray(props: IconProps) {
     </StrokeIcon>
   );
 }
+
+export function IconShield(props: IconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <path d="M12 3.2 19 6v5.4c0 4.3-2.8 7.7-7 9.4-4.2-1.7-7-5.1-7-9.4V6z" />
+      <path d="m8.7 11.9 2.3 2.3 4.3-4.5" />
+    </StrokeIcon>
+  );
+}
+
+export function IconHistory(props: IconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <path d="M4.2 12a7.8 7.8 0 1 0 2.3-5.6" />
+      <path d="M4 4.5v4h4" />
+      <path d="M12 8v4.4l2.9 1.8" />
+    </StrokeIcon>
+  );
+}

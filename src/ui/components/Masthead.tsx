@@ -1,5 +1,6 @@
 import { controller } from '../../app/controller';
 import { useAppState } from '../../app/store';
+import { formatShortCode } from '../../core/short-code';
 import { togglePipWindow } from '../pip/pip-host';
 import { IconPip, IconQuestion, IconSettings, Logo } from '../icons';
 
@@ -40,6 +41,10 @@ export function Masthead() {
           {room.mode === 'nearby' ? (
             <span class="room-chip__label">
               Nearby <span class="room-chip__state">{ROOM_STATE_LABEL[room.status]}</span>
+            </span>
+          ) : room.short && room.code ? (
+            <span class="room-chip__label">
+              Code <span class="mono-code">{formatShortCode(room.code)}</span>
             </span>
           ) : (
             <span class="room-chip__label">

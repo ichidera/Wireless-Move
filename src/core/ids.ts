@@ -50,3 +50,23 @@ export function readRoomCodeFromHash(hash: string): string | null {
   const value = new URLSearchParams(raw).get('room');
   return value ? normalizeRoomCode(value) : null;
 }
+
+/** Reads `#pair=DIGITS` for a temporary six-digit pairing code room. */
+export function readShortCodeFromHash(hash: string): string | null {
+  const raw = hash.startsWith('#') ? hash.slice(1) : hash;
+  if (!raw) return null;
+  const value = new URLSearchParams(raw).get('pair');
+  if (!value) return null;
+  const compact = value.replace(/[\s\-_.]/g, '');
+  return /^\d{6}$/.test(compact) ? compact : null;
+}
+
+export type RoomLocation = { kind: 'room' | 'short'; code: string };
+
+export function readRoomLocationFromHash(hash: string): RoomLocation | null {
+  const room = readRoomCodeFromHash(hash);
+  if (room) return { kind: 'room', code: room };
+  const short = readShortCodeFromHash(hash);
+  if (short) return { kind: 'short', code: short };
+  return null;
+}

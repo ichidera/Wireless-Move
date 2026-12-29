@@ -53,7 +53,10 @@ export interface PublicIpv4Probe {
  * Asks STUN servers for our public IPv4 address. Resolves with null when the
  * network blocks STUN or only offers IPv6.
  */
-export function probePublicIPv4(timeoutMs = DEFAULT_PROBE_TIMEOUT_MS): PublicIpv4Probe {
+export function probePublicIPv4(
+  timeoutMs = DEFAULT_PROBE_TIMEOUT_MS,
+  iceServers: RTCIceServer[] = defaultIceServers(),
+): PublicIpv4Probe {
   let pc: RTCPeerConnection | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let finished = false;
@@ -82,7 +85,7 @@ export function probePublicIPv4(timeoutMs = DEFAULT_PROBE_TIMEOUT_MS): PublicIpv
     };
 
     try {
-      pc = new RTCPeerConnection({ iceServers: defaultIceServers() });
+      pc = new RTCPeerConnection({ iceServers });
     } catch {
       settle(null);
       return;
@@ -111,6 +114,9 @@ export function probePublicIPv4(timeoutMs = DEFAULT_PROBE_TIMEOUT_MS): PublicIpv
   };
 }
 
-export async function detectPublicIPv4(timeoutMs = DEFAULT_PROBE_TIMEOUT_MS): Promise<string | null> {
-  return probePublicIPv4(timeoutMs).promise;
+export async function detectPublicIPv4(
+  timeoutMs = DEFAULT_PROBE_TIMEOUT_MS,
+  iceServers: RTCIceServer[] = defaultIceServers(),
+): Promise<string | null> {
+  return probePublicIPv4(timeoutMs, iceServers).promise;
 }

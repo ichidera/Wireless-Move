@@ -16,7 +16,7 @@ export interface PeerLinkOptions {
 }
 
 export interface PeerLinkCallbacks {
-  onLocalDescription?: (type: 'offer' | 'answer', sdp: string) => void;
+  onLocalDescription?: (type: 'offer' | 'answer', sdp: string, restart?: boolean) => void;
   onLocalCandidate?: (candidate: RTCIceCandidateInit | null) => void;
   onChannelOpened?: (channel: RTCDataChannel) => void;
   onChannelClosed?: (channel: RTCDataChannel) => void;
@@ -39,6 +39,9 @@ export class PeerLink {
   private readonly pendingCandidates: RTCIceCandidateInit[] = [];
   private closed = false;
   private lastState: PeerLinkState = 'new';
+  /** Guards against overlapping ICE restarts (for example duplicate signaling copies). */
+  private restartNegotiationActive = false;
+  private lastRestartOfferSdp: string | null = null;
 
   constructor(options: PeerLinkOptions, callbacks: PeerLinkCallbacks = {}) {
     this.initiator = options.initiator;
@@ -94,6 +97,51 @@ export class PeerLink {
 
   async acceptAnswer(sdp: string): Promise<void> {
     await this.applyRemote('answer', sdp);
+  }
+
+  /**
+   * Initiator: renegotiates ICE candidates on the existing peer connection so
+   * an open data channel can survive a temporary network path change. Returns
+   * false when a previous negotiation is still in flight.
+   */
+  async restartIce(): Promise<boolean> {
+    if (this.closed) throw new Error('Link is closed');
+    if (!this.initiator) throw new Error('Only the initiating link can restart ICE');
+    if (this.restartNegotiationActive || this.pc.signalingState !== 'stable') return false;
+    this.restartNegotiationActive = true;
+    try {
+      const offer = await this.pc.createOffer({ iceRestart: true });
+      if (this.closed) return false;
+      await this.pc.setLocalDescription(offer);
+      this.callbacks.onLocalDescription?.('offer', this.pc.localDescription?.sdp ?? offer.sdp ?? '', true);
+      return true;
+    } finally {
+      this.restartNegotiationActive = false;
+    }
+  }
+
+  /** Responder: accepts an ICE restart offer without replacing the data channel. */
+  async acceptRestartOffer(sdp: string): Promise<boolean> {
+    if (this.closed) throw new Error('Link is closed');
+    if (
+      this.restartNegotiationActive ||
+      this.pc.signalingState !== 'stable' ||
+      sdp === this.lastRestartOfferSdp
+    ) {
+      return false;
+    }
+    this.restartNegotiationActive = true;
+    try {
+      await this.applyRemote('offer', sdp);
+      if (this.closed) return false;
+      this.lastRestartOfferSdp = sdp;
+      const answer = await this.pc.createAnswer();
+      await this.pc.setLocalDescription(answer);
+      this.callbacks.onLocalDescription?.('answer', this.pc.localDescription?.sdp ?? answer.sdp ?? '', true);
+      return true;
+    } finally {
+      this.restartNegotiationActive = false;
+    }
   }
 
   async addRemoteCandidate(candidate: RTCIceCandidateInit): Promise<void> {
@@ -167,13 +215,21 @@ export class PeerLink {
   private bindChannel(channel: RTCDataChannel): void {
     this.dc = channel;
     channel.binaryType = 'arraybuffer';
+    // A responder can receive the channel already open AND still get a queued
+    // `open` event, so notify listeners exactly once per channel.
+    let opened = false;
+    const notifyOpen = (channel: RTCDataChannel) => {
+      if (opened || this.closed || this.dc !== channel) return;
+      opened = true;
+      this.callbacks.onChannelOpened?.(channel);
+    };
     channel.onopen = () => {
-      if (!this.closed) this.callbacks.onChannelOpened?.(channel);
+      if (!this.closed) notifyOpen(channel);
     };
     channel.onclose = () => {
       if (!this.closed) this.callbacks.onChannelClosed?.(channel);
     };
-    if (channel.readyState === 'open') this.callbacks.onChannelOpened?.(channel);
+    if (channel.readyState === 'open') notifyOpen(channel);
   }
 
   private emitState(): void {

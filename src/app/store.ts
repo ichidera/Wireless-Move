@@ -6,14 +6,18 @@ import {
   isCornerWindowSupported,
   type CornerWindowMode,
 } from '../features/pip/document-pip';
+import type { TransferHistoryEntry } from '../transfer/history';
 import type { TransferBatchView } from '../transfer/transfer-manager';
+import type { TrustState, TrustedDeviceRecord } from '../trust/trust';
 import { APP_VERSION } from './config';
 import { loadPrefs, type Prefs } from './prefs';
 import { resolveTheme, systemPrefersDark, type ResolvedTheme } from './themes';
 
-export type ModalKind = 'none' | 'room' | 'settings' | 'offline' | 'how';
+export type ModalKind = 'none' | 'room' | 'settings' | 'offline' | 'how' | 'history';
 
 export type PeerConnView = 'discovered' | 'connecting' | 'connected' | 'disconnected';
+
+export type PeerAuthView = 'pending' | 'verified';
 
 export interface PeerView {
   id: string;
@@ -21,6 +25,19 @@ export interface PeerView {
   kind: DeviceKind;
   source: 'online' | 'offline';
   state: PeerConnView;
+  /** Cryptographic identity handshake must finish before sending. */
+  auth: PeerAuthView;
+  /** Persistent identity fingerprint of the remote device after verification. */
+  identityId: string | null;
+  /** Trust state after verification; null while pending or disconnected. */
+  trust: TrustState | null;
+  trustExpiresAt: number | null;
+}
+
+export interface PersistentIdentityView {
+  identityId: string;
+  /** Grouped short fingerprint for display. */
+  fingerprint: string;
 }
 
 export interface StagedFile {
@@ -30,11 +47,15 @@ export interface StagedFile {
 
 export interface RoomView {
   mode: 'nearby' | 'code';
-  /** Six-character room code when mode is 'code'. */
+  /** Six-character room code or six-digit quick code when mode is 'code'. */
   code: string | null;
   status: 'connecting' | 'online' | 'offline';
   /** Explains an automatic fallback, e.g. when the network can't be probed. */
   notice: string | null;
+  /** True for a temporary six-digit quick-pairing room. */
+  short: boolean;
+  /** Expiry timestamp for a temporary code on the creating device. */
+  expiresAt: number | null;
 }
 
 export interface SignalingView {
@@ -63,7 +84,12 @@ export interface PipView {
 
 export interface AppState {
   booted: boolean;
+  /** Ephemeral per-window presence identity shown in the device list. */
   identity: { id: string; name: string; kind: DeviceKind };
+  /** Persistent cryptographic identity used to authenticate this device. */
+  persistentIdentity: PersistentIdentityView | null;
+  /** Stored trust records, including expired tokens until forgotten. */
+  trustedDevices: TrustedDeviceRecord[];
   prefs: Prefs;
   resolvedTheme: ResolvedTheme;
   room: RoomView;
@@ -72,6 +98,7 @@ export interface AppState {
   selectedPeerId: string | null;
   staged: StagedFile[];
   transfers: TransferBatchView[];
+  history: TransferHistoryEntry[];
   wakeLock: WakeLockView;
   pip: PipView;
   modal: ModalKind;
@@ -86,14 +113,17 @@ function createInitialState(): AppState {
   return {
     booted: false,
     identity: { id: randomId(8), name: prefs.deviceName, kind: profile.kind },
+    persistentIdentity: null,
+    trustedDevices: [],
     prefs,
     resolvedTheme: resolveTheme(prefs.theme, systemPrefersDark()),
-    room: { mode: 'nearby', code: null, status: 'connecting', notice: null },
+    room: { mode: 'nearby', code: null, status: 'connecting', notice: null, short: false, expiresAt: null },
     signaling: { online: false, connected: 0, connecting: 0, total: 0 },
     peers: [],
     selectedPeerId: null,
     staged: [],
     transfers: [],
+    history: [],
     wakeLock: { supported: typeof navigator !== 'undefined' && 'wakeLock' in navigator, active: false },
     pip: {
       supported: typeof window !== 'undefined' && isCornerWindowSupported(),

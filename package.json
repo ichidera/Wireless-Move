@@ -1,6 +1,6 @@
 {
   "name": "wireless-move",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Send files straight from one device to another — over your own network, no accounts, no cloud.",
   "license": "Apache-2.0",

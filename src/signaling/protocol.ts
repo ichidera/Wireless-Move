@@ -24,6 +24,8 @@ export interface OfferMessage {
   to: string;
   sid: string;
   sdp: string;
+  /** Present when this is an ICE restart renegotiation on an existing link. */
+  restart?: true;
 }
 
 export interface AnswerMessage {
@@ -32,6 +34,8 @@ export interface AnswerMessage {
   to: string;
   sid: string;
   sdp: string;
+  /** Present when answering an ICE restart offer. */
+  restart?: true;
 }
 
 export interface IceMessage {
@@ -91,7 +95,9 @@ export function parseSignalMessage(value: unknown): SignalMessage | null {
       if (!isShortString(to) || !isShortString(sid) || !isShortString(sdp, MAX_SDP_LENGTH)) {
         return null;
       }
-      return { t: value.t, from: value.from, to, sid, sdp };
+      if (value.restart !== undefined && typeof value.restart !== 'boolean') return null;
+      const restart = value.restart === true ? ({ restart: true } as const) : {};
+      return { t: value.t, from: value.from, to, sid, sdp, ...restart };
     }
     case 'ice': {
       const { to, sid } = value;

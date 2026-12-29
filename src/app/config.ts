@@ -7,6 +7,8 @@ export const STORAGE_KEYS = {
   prefs: 'wireless-move:prefs:v1',
   /** Per-tab tag so unedited windows on the same computer get distinct names. */
   windowName: 'wireless-move:window-name:v1',
+  /** Expiry of a temporary room hosted by this tab, surviving a reload. */
+  shortRoom: 'wireless-move:short-room:v1',
 } as const;
 
 const BROKER_URL = /^wss?:\/\/\S+$/;

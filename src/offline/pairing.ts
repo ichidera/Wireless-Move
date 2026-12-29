@@ -1,4 +1,3 @@
-import { randomId } from '../core/ids';
 import type { PeerIdentity, PeerMesh } from '../webrtc/peer-mesh';
 import { PeerLink } from '../webrtc/peer-link';
 import {
@@ -128,8 +127,10 @@ export class OfflinePairingService {
   }
 
   private ownPeer(): PeerIdentity {
+    // Keep the offline pairing id aligned with the mesh identity id so the
+    // signed channel-authentication transcript matches on both devices.
     const identity = this.deps.identity();
-    return { id: randomId(8), name: identity.name, kind: identity.kind };
+    return { id: identity.id, name: identity.name, kind: identity.kind };
   }
 
   private startSession(initiator: boolean, own: PeerIdentity, remote: PeerIdentity | null): PairingSession {

@@ -101,4 +101,34 @@ describe('device naming preferences', () => {
     expect(prefs.theme).toBe('auto');
     expect(() => savePrefs(prefs, null)).not.toThrow();
   });
+
+  it('persists sanitized ICE relay preferences', () => {
+    const local = new MemoryStorage();
+    const session = tabWithTag('EEEE');
+    const initial = loadPrefs(WINDOWS_PROFILE, local, session);
+    expect(initial.ice).toEqual({ stunUrls: '', turnUrls: '', turnUsername: '', turnCredential: '' });
+
+    const withIce = {
+      ...initial,
+      ice: {
+        stunUrls: 'stun:stun.example.org:3478',
+        turnUrls: 'turn:relay.example.org:3478',
+        turnUsername: 'alice',
+        turnCredential: 'secret',
+      },
+    };
+    savePrefs(withIce, local);
+    expect(loadPrefs(WINDOWS_PROFILE, local, session).ice).toEqual(withIce.ice);
+
+    local.setItem(
+      STORAGE_KEYS.prefs,
+      JSON.stringify({ ice: { stunUrls: 123, turnUrls: 'turn:r.example.org:3478', turnCredential: 'pw' } }),
+    );
+    expect(loadPrefs(WINDOWS_PROFILE, local, session).ice).toEqual({
+      stunUrls: '',
+      turnUrls: 'turn:r.example.org:3478',
+      turnUsername: '',
+      turnCredential: 'pw',
+    });
+  });
 });

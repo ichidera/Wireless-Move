@@ -9,6 +9,10 @@ export const PEER_TTL_MS = 36_000;
 export const SWEEP_INTERVAL_MS = 4_000;
 export const LINK_TIMEOUT_MS = 13_000;
 export const DISCONNECT_GRACE_MS = 4_000;
+export const ICE_RESTART_DELAY_MS = 1_200;
+export const ICE_RESTART_RETRY_MS = 2_500;
+export const ICE_RESTART_MAX_ATTEMPTS = 3;
+export const ICE_RECOVERY_GRACE_MS = 20_000;
 export const RETRY_BASE_MS = 1_200;
 export const RETRY_MAX_MS = 8_000;
 export const CANDIDATE_TTL_MS = 15_000;
@@ -66,6 +70,16 @@ interface PeerRecord {
   retryTimer: ReturnType<typeof setTimeout> | null;
   linkTimer: ReturnType<typeof setTimeout> | null;
   disconnectTimer: ReturnType<typeof setTimeout> | null;
+  iceRestartTimer: ReturnType<typeof setTimeout> | null;
+  iceRecoveryTimer: ReturnType<typeof setTimeout> | null;
+  iceRestartAttempts: number;
+}
+
+export interface PeerMeshOptions {
+  identity: PeerIdentity;
+  events: PeerMeshEvents;
+  /** Resolved ICE servers for new links; called for each new PeerLink. */
+  iceServers?: () => RTCIceServer[];
 }
 
 const STATE_ORDER: Record<PeerConnState, number> = {
@@ -84,6 +98,7 @@ const STATE_ORDER: Record<PeerConnState, number> = {
 export class PeerMesh {
   private readonly identity: PeerIdentity;
   private readonly events: PeerMeshEvents;
+  private readonly iceServersProvider: () => RTCIceServer[];
   private readonly peers = new Map<string, PeerRecord>();
   private transport: SignalSender | null = null;
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
@@ -92,9 +107,10 @@ export class PeerMesh {
   private lastAnnounceAt = 0;
   private lastEmittedSignature = '';
 
-  constructor(options: { identity: PeerIdentity; events: PeerMeshEvents }) {
+  constructor(options: PeerMeshOptions) {
     this.identity = { ...options.identity };
     this.events = options.events;
+    this.iceServersProvider = options.iceServers ?? defaultIceServers;
   }
 
   get peerId(): string {
@@ -128,7 +144,21 @@ export class PeerMesh {
   /** Called by the owner when the room transport comes online or gains brokers. */
   notifyTransportOnline(): void {
     this.announce();
-    for (const peer of this.peers.values()) this.maybeInitiate(peer);
+    for (const peer of this.peers.values()) {
+      this.maybeInitiate(peer);
+      if (
+        peer.source === 'online' &&
+        peer.link?.initiator &&
+        peer.channel &&
+        peer.link.state !== 'connected' &&
+        peer.link.state !== 'closed'
+      ) {
+        // Signaling returned while an active channel is still trying to
+        // recover: allow another round of ICE restarts.
+        peer.iceRestartAttempts = 0;
+        this.beginActiveLinkRecovery(peer, peer.link, false);
+      }
+    }
   }
 
   updateIdentity(patch: Partial<Pick<PeerIdentity, 'name' | 'kind'>>): void {
@@ -178,10 +208,14 @@ export class PeerMesh {
         this.handleBye(message.from);
         return;
       case 'offer':
-        if (message.to === this.identity.id) this.handleOffer(message.from, message.sid, message.sdp);
+        if (message.to === this.identity.id) {
+          this.handleOffer(message.from, message.sid, message.sdp, message.restart === true);
+        }
         return;
       case 'answer':
-        if (message.to === this.identity.id) this.handleAnswer(message.from, message.sid, message.sdp);
+        if (message.to === this.identity.id) {
+          this.handleAnswer(message.from, message.sid, message.sdp, message.restart === true);
+        }
         return;
       case 'ice':
         if (message.to === this.identity.id) this.handleIce(message.from, message.sid, message.candidate);
@@ -328,9 +362,18 @@ export class PeerMesh {
   private createLink(peer: PeerRecord, sid: string, initiator: boolean): PeerLink {
     const to = peer.id;
     const from = this.identity.id;
-    return new PeerLink({ initiator, iceServers: defaultIceServers(), trickle: true }, {
-      onLocalDescription: (type, sdp) => {
-        void this.transport?.send({ t: type, from, to, sid, sdp });
+    let iceServers: RTCIceServer[];
+    try {
+      iceServers = this.iceServersProvider();
+    } catch {
+      iceServers = defaultIceServers();
+    }
+    return new PeerLink({ initiator, iceServers, trickle: true }, {
+      onLocalDescription: (type, sdp, restart) => {
+        const message: SignalMessage = restart
+          ? { t: type, from, to, sid, sdp, restart: true }
+          : { t: type, from, to, sid, sdp };
+        void this.transport?.send(message);
       },
       onLocalCandidate: (candidate) => {
         void this.transport?.send({ t: 'ice', from, to, sid, candidate });
@@ -350,9 +393,17 @@ export class PeerMesh {
     });
   }
 
-  private handleOffer(from: string, sid: string, sdp: string): void {
+  private handleOffer(from: string, sid: string, sdp: string, restart = false): void {
     const peer = this.getOrCreatePeer(from);
-    if (peer.linkSid === sid && peer.link) return; // duplicate delivery
+    if (peer.linkSid === sid && peer.link) {
+      if (restart) {
+        peer.lastSeen = Date.now();
+        // Renegotiation on the live link: keep the data channel and transfer
+        // state intact. Duplicate deliveries safely return false.
+        void peer.link.acceptRestartOffer(sdp).catch(() => {});
+      }
+      return;
+    }
     peer.lastSeen = Date.now();
     this.teardownLink(peer);
     this.clearRetry(peer);
@@ -369,10 +420,15 @@ export class PeerMesh {
     link.acceptOffer(sdp).catch(() => this.failLink(peer, link));
   }
 
-  private handleAnswer(from: string, sid: string, sdp: string): void {
+  private handleAnswer(from: string, sid: string, sdp: string, restart = false): void {
     const peer = this.peers.get(from);
     if (!peer || peer.linkSid !== sid || !peer.link || !peer.link.initiator) return;
     const link = peer.link;
+    if (restart) {
+      // A stale/duplicate restart answer must not tear down a healthy channel.
+      void link.acceptAnswer(sdp).catch(() => {});
+      return;
+    }
     link.acceptAnswer(sdp).catch(() => this.failLink(peer, link));
   }
 
@@ -392,13 +448,15 @@ export class PeerMesh {
   }
 
   private handleChannelOpened(peer: PeerRecord, link: PeerLink, channel: RTCDataChannel): void {
-    if (peer.link !== link) return;
+    if (peer.link !== link || peer.channel === channel) return;
     peer.channel = channel;
     peer.state = 'connected';
     peer.lastSeen = Date.now();
     peer.retryAttempt = 0;
+    peer.iceRestartAttempts = 0;
     this.clearLinkTimer(peer);
     this.clearDisconnectTimer(peer);
+    this.clearIceTimers(peer);
     this.clearRetry(peer);
     this.emitPeers();
     this.events.onChannelOpen(peer.id, channel);
@@ -418,24 +476,89 @@ export class PeerMesh {
   }
 
   private handleLinkState(peer: PeerRecord, link: PeerLink, state: PeerLinkState): void {
+    if (peer.link !== link) return;
     switch (state) {
       case 'connected':
         this.clearDisconnectTimer(peer);
+        this.clearIceTimers(peer);
+        peer.iceRestartAttempts = 0;
         return;
       case 'disconnected':
+        if (this.hasActiveChannel(peer)) {
+          this.beginActiveLinkRecovery(peer, link, false);
+          return;
+        }
         if (!peer.disconnectTimer) {
           peer.disconnectTimer = setTimeout(() => {
             peer.disconnectTimer = null;
-            if (peer.link === link && !peer.channel) this.failLink(peer, link);
+            if (peer.link === link && !this.hasActiveChannel(peer)) this.failLink(peer, link);
           }, DISCONNECT_GRACE_MS);
         }
         return;
       case 'failed':
+        if (this.hasActiveChannel(peer)) {
+          this.beginActiveLinkRecovery(peer, link, true);
+          return;
+        }
         this.failLink(peer, link);
         return;
       default:
         return;
     }
+  }
+
+  private hasActiveChannel(peer: PeerRecord): boolean {
+    return peer.channel !== null && peer.channel.readyState !== 'closed';
+  }
+
+  /**
+   * An established channel lost its network path. Keep the link and channel,
+   * try an ICE restart from the offering side, and only fall back to a full
+   * reconnect once the recovery grace window expires.
+   */
+  private beginActiveLinkRecovery(peer: PeerRecord, link: PeerLink, immediate: boolean): void {
+    if (peer.link !== link || !this.hasActiveChannel(peer)) return;
+    if (!peer.iceRecoveryTimer) {
+      peer.iceRecoveryTimer = setTimeout(() => {
+        peer.iceRecoveryTimer = null;
+        if (peer.link === link && this.hasActiveChannel(peer)) this.failLink(peer, link);
+      }, ICE_RECOVERY_GRACE_MS);
+    }
+    this.scheduleIceRestart(peer, link, immediate);
+  }
+
+  private scheduleIceRestart(peer: PeerRecord, link: PeerLink, immediate: boolean): void {
+    if (peer.link !== link || peer.source !== 'online' || !link.initiator) return;
+    if (!this.hasActiveChannel(peer) || !this.transport?.isOnline()) return;
+    if (peer.iceRestartTimer) return;
+    if (peer.iceRestartAttempts >= ICE_RESTART_MAX_ATTEMPTS) return;
+
+    const delay = immediate
+      ? 0
+      : peer.iceRestartAttempts === 0
+        ? ICE_RESTART_DELAY_MS
+        : ICE_RESTART_RETRY_MS;
+    peer.iceRestartTimer = setTimeout(() => {
+      peer.iceRestartTimer = null;
+      if (peer.link !== link || !this.hasActiveChannel(peer) || !this.transport?.isOnline()) return;
+      if (peer.iceRestartAttempts >= ICE_RESTART_MAX_ATTEMPTS) return;
+      void link
+        .restartIce()
+        .then((started) => {
+          if (peer.link !== link) return;
+          if (started) peer.iceRestartAttempts += 1;
+          if (link.state === 'connected' || !this.hasActiveChannel(peer)) return;
+          if (peer.iceRestartAttempts < ICE_RESTART_MAX_ATTEMPTS) {
+            this.scheduleIceRestart(peer, link, false);
+          }
+        })
+        .catch(() => {
+          if (peer.link !== link) return;
+          if (this.hasActiveChannel(peer) && peer.iceRestartAttempts < ICE_RESTART_MAX_ATTEMPTS) {
+            this.scheduleIceRestart(peer, link, false);
+          }
+        });
+    }, delay);
   }
 
   private failLink(peer: PeerRecord, link: PeerLink): void {
@@ -458,8 +581,10 @@ export class PeerMesh {
     peer.link = null;
     peer.linkSid = null;
     peer.channel = null;
+    peer.iceRestartAttempts = 0;
     this.clearLinkTimer(peer);
     this.clearDisconnectTimer(peer);
+    this.clearIceTimers(peer);
     if (channel) this.events.onChannelClose(peer.id, channel);
     if (link) link.close();
   }
@@ -498,6 +623,9 @@ export class PeerMesh {
       retryTimer: null,
       linkTimer: null,
       disconnectTimer: null,
+      iceRestartTimer: null,
+      iceRecoveryTimer: null,
+      iceRestartAttempts: 0,
     };
   }
 
@@ -514,6 +642,13 @@ export class PeerMesh {
   private clearDisconnectTimer(peer: PeerRecord): void {
     if (peer.disconnectTimer) clearTimeout(peer.disconnectTimer);
     peer.disconnectTimer = null;
+  }
+
+  private clearIceTimers(peer: PeerRecord): void {
+    if (peer.iceRestartTimer) clearTimeout(peer.iceRestartTimer);
+    if (peer.iceRecoveryTimer) clearTimeout(peer.iceRecoveryTimer);
+    peer.iceRestartTimer = null;
+    peer.iceRecoveryTimer = null;
   }
 
   private emitPeers(): void {

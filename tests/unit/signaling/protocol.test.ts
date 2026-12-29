@@ -40,6 +40,18 @@ describe('signaling protocol', () => {
     expect(
       parseSignalMessage({ t: 'ice', from: 'p1', to: 'p2', sid: 's1', candidate: null }),
     ).toMatchObject({ candidate: null });
+    expect(
+      parseSignalMessage({ t: 'offer', from: 'p1', to: 'p2', sid: 's1', sdp: 'v=0...', restart: true }),
+    ).toMatchObject({ t: 'offer', restart: true });
+    expect(
+      parseSignalMessage({ t: 'answer', from: 'p2', to: 'p1', sid: 's1', sdp: 'v=0...', restart: true }),
+    ).toMatchObject({ t: 'answer', restart: true });
+    expect(
+      parseSignalMessage({ t: 'offer', from: 'p1', to: 'p2', sid: 's1', sdp: 'v=0...' }),
+    ).not.toHaveProperty('restart', true);
+    expect(
+      parseSignalMessage({ t: 'offer', from: 'p1', to: 'p2', sid: 's1', sdp: 'v=0...', restart: false }),
+    ).not.toHaveProperty('restart', true);
   });
 
   it('rejects malformed messages', () => {
@@ -52,6 +64,8 @@ describe('signaling protocol', () => {
     expect(parseSignalMessage({ t: 'ice', from: 'p1', to: 'p2', sid: 's1', candidate: { candidate: 'x'.repeat(MAX_CANDIDATE_LENGTH + 1) } })).toBeNull();
     expect(parseSignalMessage({ t: 'ice', from: 'p1', to: 'p2', sid: 's1', candidate: 'nope' })).toBeNull();
     expect(parseSignalMessage({ t: 'unknown', from: 'p1' })).toBeNull();
+    expect(parseSignalMessage({ t: 'offer', from: 'p1', to: 'p2', sid: 's1', sdp: 'v=0...', restart: 'yes' })).toBeNull();
+    expect(parseSignalMessage({ t: 'answer', from: 'p1', to: 'p2', sid: 's1', sdp: 'v=0...', restart: 1 })).toBeNull();
   });
 
   it('validates envelopes', () => {

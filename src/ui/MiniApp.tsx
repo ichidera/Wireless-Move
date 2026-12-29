@@ -2,6 +2,7 @@ import { useRef, useState } from 'preact/hooks';
 import { controller } from '../app/controller';
 import { useAppState } from '../app/store';
 import { formatBytes, formatCount, formatSpeed } from '../core/format';
+import { formatShortCode } from '../core/short-code';
 import type { TransferBatchView } from '../transfer/transfer-manager';
 import { fileBadge } from './file-badge';
 import {
@@ -171,7 +172,7 @@ export function MiniApp({ onCloseWindow }: MiniAppProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
 
-  const connected = peers.filter((peer) => peer.state === 'connected');
+  const connected = peers.filter((peer) => peer.state === 'connected' && peer.auth === 'verified');
   const selected = connected.find((peer) => peer.id === selectedPeerId) ?? null;
   const stagedBytes = staged.reduce((sum, entry) => sum + entry.file.size, 0);
 
@@ -210,7 +211,13 @@ export function MiniApp({ onCloseWindow }: MiniAppProps) {
 
       <div class="mini__room">
         <span class={`dot dot--${room.status}`} aria-hidden="true" />
-        <span>{room.mode === 'nearby' ? 'Nearby room' : `Room ${room.code}`}</span>
+        <span>
+          {room.mode === 'nearby'
+            ? 'Nearby room'
+            : room.short && room.code
+              ? `Code ${formatShortCode(room.code)}`
+              : `Room ${room.code}`}
+        </span>
         <span class="mini__room-state">
           {room.status === 'online' ? 'live' : room.status === 'connecting' ? 'connecting…' : 'relay offline'}
         </span>
@@ -236,7 +243,11 @@ export function MiniApp({ onCloseWindow }: MiniAppProps) {
           })}
           {connected.length === 0 && (
             <p class="mini__hint">
-              {peers.length > 0 ? 'Knocking on a device…' : 'Waiting for the other device to show up…'}
+              {peers.some((peer) => peer.state === 'connected')
+                ? 'Verifying device identity…'
+                : peers.length > 0
+                  ? 'Knocking on a device…'
+                  : 'Waiting for the other device to show up…'}
             </p>
           )}
         </section>
@@ -287,7 +298,7 @@ export function MiniApp({ onCloseWindow }: MiniAppProps) {
           <button
             type="button"
             class="btn btn--primary btn--small mini-send"
-            disabled={!selected || staged.length === 0}
+            disabled={!selected || selected.auth !== 'verified' || staged.length === 0}
             onClick={() => controller.sendStaged()}
           >
             <IconArrowRight size={15} />

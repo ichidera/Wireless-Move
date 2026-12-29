@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { IconX } from '../icons';
 
@@ -18,7 +18,9 @@ export function Modal({ title, eyebrow, onClose, children, wide = false }: Modal
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
-  useEffect(() => {
+  // Subscribe before paint so a keypress that lands as soon as the dialog is
+  // visible (common in fast or parallel tests) still closes it.
+  useLayoutEffect(() => {
     const panel = panelRef.current;
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     document.body.classList.add('modal-open');

@@ -25,6 +25,8 @@ The browser suite starts its own preview server and mocks the MQTT signaling bro
 
 If a change alters the interface, refresh the README images with `npm run screenshots` and review the updated files in `docs/screenshots/`. The script is opt-in and is skipped by the normal end-to-end run. Keep the phone corner-window capture (`mobile-corner`) in sync when the overlay changes.
 
+Shipped features and future plans live in [docs/ROADMAP.md](docs/ROADMAP.md). When a change completes, limits, or changes a roadmap item, update its status (`[x]`, `[~]`, or `[ ]`) and notes in the same pull request.
+
 ## Android wrapper
 
 The optional APK lives in `android/` and wraps the production web build in a WebView. There is no separate UI to edit: change the web app, then verify the Android packaging when touching the shell, bridge, manifest, or styles used on phones.
@@ -40,7 +42,7 @@ This produces `dist/wireless-move-android.apk` and a versioned copy. The embedde
 Let's keep the project healthy:
 
 - **Keep changes small and focused.** One concern per pull request is easier to review and revert.
-- **Follow the existing structure.** Logic belongs in `src/core`, `src/signaling`, `src/webrtc`, `src/transfer`, `src/offline`, or `src/features`; UI lives in `src/ui`; the Android shell lives in `android/app/src/main`. Build helpers go in `scripts/`.
+- **Follow the existing structure.** Logic belongs in `src/core`, `src/signaling`, `src/webrtc`, `src/transfer`, `src/offline`, `src/trust`, `src/storage`, or `src/features`; UI lives in `src/ui`; the Android shell lives in `android/app/src/main`; roadmap and design notes live in `docs/`. Build helpers go in `scripts/`.
 - **No new runtime dependencies without a reason.** Check whether the platform already provides the capability, and say why a package is needed in the PR description.
 - **Comment the why, not the what.** Keep functions doing one thing and replace magic numbers with named constants or config.
 - **Keep the UI warm and calm.** The visual language is paper, ink, and persimmon — avoid gradients, glass effects, and noise. Themes are defined in `src/ui/styles/themes.css`; update the 404 template or regenerated assets together when a shared palette changes. Check dark-palette contrast and keep the corner window usable on phones as well as desktop. Components should work on a 320 px phone screen and with a keyboard.
@@ -51,7 +53,7 @@ Let's keep the project healthy:
 - Branch from `main` using a short name like `feat/folder-send` or `fix/ios-download`.
 - Write commit subjects in the imperative mood, optionally prefixed with a type: `feat:`, `fix:`, `docs:`, `test:`, `chore:`, `perf:`, `refactor:`.
 - Rebase on `main` before merging; keep the history linear and readable.
-- Releases are tagged on `main` (`v0.1.0`, `v0.2.0`, `v0.3.0`, …). Pushing an annotated version tag also triggers the Android APK workflow to attach the release asset.
+- Releases are tagged on `main` (`v0.1.0`, `v0.2.0`, `v0.3.0`, `v0.4.0`, …). Pushing an annotated version tag also triggers the Android APK workflow to attach the release asset.
 
 ## Never commit
 

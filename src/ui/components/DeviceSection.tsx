@@ -1,6 +1,15 @@
 import { controller } from '../../app/controller';
 import { useAppState, type PeerView } from '../../app/store';
-import { DeviceIcon, IconCheck, IconLock, IconPlus, IconQr, IconWifiOff } from '../icons';
+import { formatTrustDate } from '../../trust/trust';
+import {
+  DeviceIcon,
+  IconCheck,
+  IconLock,
+  IconPlus,
+  IconQr,
+  IconShield,
+  IconWifiOff,
+} from '../icons';
 
 const PEER_STATE_LABEL: Record<PeerView['state'], string> = {
   connected: 'Line open',
@@ -10,7 +19,10 @@ const PEER_STATE_LABEL: Record<PeerView['state'], string> = {
 };
 
 function peerStatus(peer: PeerView): string {
-  if (peer.state === 'connected') return peer.source === 'offline' ? 'Paired directly' : 'Line open';
+  if (peer.state === 'connected') {
+    if (peer.auth === 'pending') return 'Verifying identity…';
+    return peer.source === 'offline' ? 'Paired directly' : 'Line open';
+  }
   return PEER_STATE_LABEL[peer.state];
 }
 
@@ -75,15 +87,25 @@ export function DeviceSection() {
         </li>
 
         {peers.map((peer) => {
-          const selected = selectedPeerId === peer.id && peer.state === 'connected';
+          const verified = peer.state === 'connected' && peer.auth === 'verified';
+          const selected = selectedPeerId === peer.id && verified;
+          const canTrust = verified && peer.identityId !== null && peer.trust !== 'trusted';
+          const trustTitle =
+            peer.trustExpiresAt !== null ? `Trusted until ${formatTrustDate(peer.trustExpiresAt)}` : 'Trusted device';
           return (
-            <li key={peer.id}>
+            <li class="peer-card" key={peer.id}>
               <button
                 type="button"
                 class={`device device--peer device--${peer.state} ${selected ? 'is-selected' : ''}`}
                 aria-pressed={selected}
-                disabled={peer.state !== 'connected'}
-                title={peer.state === 'connected' ? `Send to ${peer.name}` : `${peer.name}: ${PEER_STATE_LABEL[peer.state]}`}
+                disabled={!verified}
+                title={
+                  verified
+                    ? `Send to ${peer.name}`
+                    : peer.state === 'connected'
+                      ? `${peer.name}: verifying identity…`
+                      : `${peer.name}: ${PEER_STATE_LABEL[peer.state]}`
+                }
                 onClick={() => controller.selectPeer(peer.id)}
               >
                 {selected && (
@@ -98,13 +120,41 @@ export function DeviceSection() {
                   <span class="device__name">{peer.name}</span>
                   <span class="device__status">
                     <span
-                      class={`dot dot--${peer.state === 'connected' ? 'online' : 'connecting'}`}
+                      class={`dot dot--${verified ? 'online' : 'connecting'}`}
                       aria-hidden="true"
                     />
                     {peerStatus(peer)}
                   </span>
+                  {verified && peer.trust && (
+                    <span
+                      class={`device__trust device__trust--${peer.trust}`}
+                      title={peer.trust === 'trusted' ? trustTitle : undefined}
+                    >
+                      <IconShield size={12} />
+                      {peer.trust === 'trusted'
+                        ? 'Trusted'
+                        : peer.trust === 'expired'
+                          ? 'Trust expired'
+                          : 'New device'}
+                    </span>
+                  )}
                 </span>
               </button>
+              {canTrust && (
+                <button
+                  type="button"
+                  class="peer-card__trust"
+                  aria-label={
+                    peer.trust === 'expired'
+                      ? `Renew trust for ${peer.name} for 30 days`
+                      : `Trust ${peer.name} for 30 days`
+                  }
+                  onClick={() => controller.trustPeer(peer.id)}
+                >
+                  <IconShield size={13} />
+                  {peer.trust === 'expired' ? 'Renew trust' : 'Trust device'}
+                </button>
+              )}
             </li>
           );
         })}

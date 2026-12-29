@@ -2,12 +2,15 @@ import { useEffect, useState } from 'preact/hooks';
 import { controller } from '../../app/controller';
 import { useAppState } from '../../app/store';
 import { normalizeRoomCode } from '../../core/ids';
+import { looksLikeShortCode, normalizeShortCode, shortCodeTimeLeft } from '../../core/short-code';
 import { copyText } from '../../features/clipboard';
 import { IconCheck, IconCopy, IconLink, IconQr, IconRefresh } from '../icons';
 import { QrCode } from '../QrCode';
 import { Modal } from './Modal';
 
 const COPIED_RESET_MS = 1_800;
+const ROOM_CODE_ERROR = 'Room codes are six letters and numbers, like K7Q2M9.';
+const SHORT_CODE_ERROR = 'Pairing codes are six digits, like 482913.';
 
 export function RoomModal() {
   const room = useAppState((state) => state.room);
@@ -15,9 +18,10 @@ export function RoomModal() {
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<'code' | 'link' | null>(null);
   const [joinError, setJoinError] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
 
   const shareLink = room.code
-    ? `${window.location.origin}${window.location.pathname}${window.location.search}#room=${room.code}`
+    ? `${window.location.origin}${window.location.pathname}${window.location.search}#${room.short ? 'pair' : 'room'}=${room.code}`
     : '';
 
   useEffect(() => {
@@ -25,6 +29,13 @@ export function RoomModal() {
     const timer = window.setTimeout(() => setCopied(null), COPIED_RESET_MS);
     return () => window.clearTimeout(timer);
   }, [copied]);
+
+  useEffect(() => {
+    if (!room.short || room.expiresAt === null) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 1_000);
+    return () => window.clearInterval(timer);
+  }, [room.short, room.expiresAt]);
 
   const copy = async (kind: 'code' | 'link') => {
     if (!room.code) return;
@@ -34,20 +45,32 @@ export function RoomModal() {
     else controller.toast('Copying was blocked. Select the text and copy it by hand.', 'error');
   };
 
+  const refreshCode = () => {
+    if (room.short) void controller.createTemporaryRoom();
+    else void controller.createPrivateRoom();
+  };
+
   const submitJoin = async (event: Event) => {
     event.preventDefault();
-    const code = normalizeRoomCode(codeInput);
-    if (!code) {
-      setJoinError('Room codes are six letters and numbers, like K7Q2M9.');
+    const raw = codeInput.trim();
+    if (looksLikeShortCode(raw)) {
+      if (!normalizeShortCode(raw)) {
+        setJoinError(SHORT_CODE_ERROR);
+        return;
+      }
+    } else if (!normalizeRoomCode(raw)) {
+      setJoinError(ROOM_CODE_ERROR);
       return;
     }
     setJoinError(null);
     setBusy(true);
-    const joined = await controller.joinCodeRoom(code);
+    const isShort = normalizeShortCode(raw) !== null;
+    const roomCode = isShort ? null : normalizeRoomCode(raw);
+    const joined = await controller.joinCodeRoom(raw);
     setBusy(false);
     if (joined) {
       setCodeInput('');
-      controller.toast(`Joined room ${code}.`, 'success');
+      if (!isShort && roomCode) controller.toast(`Joined room ${roomCode}.`, 'success');
     }
   };
 
@@ -63,20 +86,30 @@ export function RoomModal() {
             <div class="room-panel__text">
               <p class="room-panel__kicker">Want a line of your own?</p>
               <p class="modal__text">
-                A private room gives you a six-character code, a link and a QR code to hand to the people you
-                want on it.
+                A private room gives you a six-character code, a link and a QR code. Need something quicker? A
+                six-digit code opens a temporary room and expires after ten minutes on the device that created
+                it.
               </p>
             </div>
-            <button type="button" class="btn btn--primary" onClick={() => void controller.createPrivateRoom()}>
-              <IconQr size={17} /> Open a private room
-            </button>
+            <div class="room-panel__actions">
+              <button type="button" class="btn btn--primary" onClick={() => void controller.createPrivateRoom()}>
+                <IconQr size={17} /> Open a private room
+              </button>
+              <button type="button" class="btn btn--ghost" onClick={() => void controller.createTemporaryRoom()}>
+                Create a 6-digit room
+              </button>
+            </div>
           </div>
           {room.notice && <p class="form-note">{room.notice}</p>}
         </>
       ) : (
         <>
-          <p class="modal__lede">Share this code, link or QR with the other device.</p>
-          <div class="room-code">
+          <p class="modal__lede">
+            {room.short
+              ? 'Temporary room — share this six-digit code, link or QR with the other device.'
+              : 'Share this code, link or QR with the other device.'}
+          </p>
+          <div class={`room-code ${room.short ? 'room-code--short' : ''}`}>
             <div class="room-code__digits" aria-label={`Room code ${room.code ?? ''}`}>
               <span class="room-code__half">{room.code?.slice(0, 3)}</span>
               <span class="room-code__gap" aria-hidden="true">
@@ -84,6 +117,13 @@ export function RoomModal() {
               </span>
               <span class="room-code__half">{room.code?.slice(3)}</span>
             </div>
+            {room.short && (
+              <p class={`short-expiry ${room.expiresAt !== null ? 'short-expiry--host' : ''}`}>
+                {room.expiresAt !== null
+                  ? shortCodeTimeLeft(room.expiresAt, now)
+                  : 'The creating device expires this code after ten minutes.'}
+              </p>
+            )}
             <div class="room-code__actions">
               <button type="button" class="btn btn--small btn--ghost" onClick={() => void copy('code')}>
                 {copied === 'code' ? <IconCheck size={15} /> : <IconCopy size={15} />}{' '}
@@ -93,13 +133,18 @@ export function RoomModal() {
                 {copied === 'link' ? <IconCheck size={15} /> : <IconLink size={15} />}{' '}
                 {copied === 'link' ? 'Copied' : 'Copy link'}
               </button>
-              <button
-                type="button"
-                class="btn btn--small btn--quiet"
-                onClick={() => void controller.createPrivateRoom()}
-              >
+              <button type="button" class="btn btn--small btn--quiet" onClick={refreshCode}>
                 <IconRefresh size={15} /> New code
               </button>
+              {!room.short && (
+                <button
+                  type="button"
+                  class="btn btn--small btn--quiet"
+                  onClick={() => void controller.createTemporaryRoom()}
+                >
+                  Create a 6-digit room
+                </button>
+              )}
             </div>
           </div>
 
@@ -131,7 +176,7 @@ export function RoomModal() {
 
       <form class="join-form" onSubmit={submitJoin}>
         <label class="field">
-          <span class="field__label">Join with a room code</span>
+          <span class="field__label">Join with a room or pairing code</span>
           <div class="field__row">
             <input
               class="input input--code"
@@ -139,8 +184,8 @@ export function RoomModal() {
               autoCapitalize="characters"
               autoComplete="off"
               spellcheck={false}
-              placeholder="K7Q2M9"
-              maxLength={10}
+              placeholder="K7Q2M9 or 482 913"
+              maxLength={12}
               value={codeInput}
               onInput={(event) => {
                 setCodeInput((event.currentTarget as HTMLInputElement).value);

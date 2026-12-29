@@ -7,6 +7,7 @@ const SIGNAL_CONTEXT = 'wireless-move/signal/v1';
 const IV_BYTES = 12;
 export const NEARBY_PREFIX = 'nearby:';
 export const ROOM_PREFIX = 'room:';
+export const SHORT_CODE_PREFIX = 'short:';
 
 const decoder = new TextDecoder();
 
@@ -16,6 +17,11 @@ export function nearbySecret(publicIp: string): string {
 
 export function roomSecret(code: string): string {
   return `${ROOM_PREFIX}${code}`;
+}
+
+/** Separate namespace so a six-digit code can never collide with a room code. */
+export function shortCodeSecret(code: string): string {
+  return `${SHORT_CODE_PREFIX}${code}`;
 }
 
 async function sha256(text: string): Promise<Uint8Array<ArrayBuffer>> {

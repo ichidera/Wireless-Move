@@ -1,6 +1,17 @@
 import { sanitizeDeviceName } from '../core/device';
 import { formatCount } from '../core/format';
-import { generateRoomCode, normalizeRoomCode, randomId, readRoomCodeFromHash } from '../core/ids';
+import {
+  generateRoomCode,
+  normalizeRoomCode,
+  randomId,
+  readRoomLocationFromHash,
+} from '../core/ids';
+import {
+  generateShortCode,
+  looksLikeShortCode,
+  normalizeShortCode,
+  SHORT_CODE_TTL_MS,
+} from '../core/short-code';
 import { canShareFiles, saveFiles, shareFiles, type SaveableFile } from '../features/file-save';
 import {
   isBeforeInstallPromptEvent,
@@ -14,17 +25,46 @@ import {
   deriveRoomKey,
   nearbySecret,
   roomSecret,
+  shortCodeSecret,
 } from '../signaling/crypto';
+import {
+  buildIceServers,
+  buildStunServers,
+  normalizeIcePrefs,
+  resolveIceSettings,
+  type IcePrefs,
+} from '../signaling/ice';
 import { probePublicIPv4, type PublicIpv4Probe } from '../signaling/nearby';
 import { RoomTransport } from '../signaling/signal-transport';
+import { AppPersistence } from '../storage/app-store';
 import {
+  isFinalTransferStatus,
   TransferManager,
   type TransferBatchView,
 } from '../transfer/transfer-manager';
+import {
+  authenticateChannel,
+  type AuthenticatedChannelPeer,
+} from '../trust/channel-auth';
+import {
+  identityFingerprint,
+  type DeviceIdentity,
+} from '../trust/identity';
+import {
+  createTrustedDeviceRecord,
+  touchTrustedDeviceRecord,
+  trustStateFor,
+} from '../trust/trust';
 import { PeerMesh, type PeerIdentity, type PeerSnapshot } from '../webrtc/peer-mesh';
-import { LIMITS, resolveSignalBrokers } from './config';
+import { LIMITS, resolveSignalBrokers, STORAGE_KEYS } from './config';
 import { savePrefs, type Prefs } from './prefs';
-import { store, type ModalKind, type PeerView, type RoomView, type ToastView } from './store';
+import {
+  store,
+  type ModalKind,
+  type PeerView,
+  type RoomView,
+  type ToastView,
+} from './store';
 import { applyThemeToDocument, isThemePref } from './themes';
 
 const STUN_TIMEOUT_MS = 4_500;
@@ -32,13 +72,23 @@ const TOAST_TTL_MS = 4_200;
 const MAX_VISIBLE_TOASTS = 3;
 const DEFAULT_TITLE = 'Wireless Move — send files across the room';
 const INCOMING_TITLE = '● Files waiting — Wireless Move';
+const SHORT_JOIN_MAX_ATTEMPTS = 5;
+const SHORT_JOIN_WINDOW_MS = 60_000;
 
 interface RoomParams {
   secret: string;
   mode: 'nearby' | 'code';
   code: string | null;
   notice: string | null;
+  short: boolean;
+  expiresAt: number | null;
   generation: number;
+}
+
+interface PeerSession {
+  channel: RTCDataChannel;
+  auth: AuthenticatedChannelPeer | null;
+  attached: boolean;
 }
 
 /**
@@ -59,14 +109,23 @@ export class AppController {
   private colorSchemeQuery: MediaQueryList | null = null;
   private readonly toastTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private installPromptEvent: BeforeInstallPromptEvent | null = null;
+  private persistence: AppPersistence | null = null;
+  private deviceIdentity: DeviceIdentity | null = null;
+  private readonly peerSessions = new Map<string, PeerSession>();
+  /** Last verified identity per peer so failures while disconnecting keep metadata. */
+  private readonly authenticatedPeers = new Map<string, AuthenticatedChannelPeer>();
+  private readonly recordedHistory = new Set<string>();
+  private shortExpiryTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly shortJoinAttempts: number[] = [];
 
   constructor() {
     const initial = store.getState();
     this.identity = { ...initial.identity };
-    this.prefs = { ...initial.prefs };
+    this.prefs = { ...initial.prefs, ice: { ...initial.prefs.ice } };
 
     this.mesh = new PeerMesh({
       identity: this.identity,
+      iceServers: () => buildIceServers(this.resolvedIce()),
       events: {
         onPeersChanged: (peers) => this.handlePeersChanged(peers),
         onChannelOpen: (peerId, channel) => this.handleChannelOpen(peerId, channel),
@@ -106,8 +165,37 @@ export class AppController {
     registerServiceWorker();
     this.wakeKeeper.attach(this.prefs.keepAwake);
 
+    await this.initializeStorage();
     await this.enterRoomFromLocation();
     store.setState({ booted: true });
+  }
+
+  private async initializeStorage(): Promise<void> {
+    try {
+      const persistence = await AppPersistence.open();
+      this.persistence = persistence;
+      this.deviceIdentity = await persistence.loadOrCreateIdentity();
+      const identity = this.deviceIdentity;
+      const history = persistence.getHistory();
+      for (const entry of history) this.recordedHistory.add(entry.id);
+      store.setState({
+        persistentIdentity: {
+          identityId: identity.identityId,
+          fingerprint: identity.fingerprint || identityFingerprint(identity.identityId),
+        },
+        trustedDevices: persistence.getTrustedDevices(),
+        history,
+      });
+    } catch {
+      // Without WebCrypto/IndexedDB the app still transfers, but identity
+      // verification and persistent trust are unavailable.
+      this.persistence = null;
+      this.deviceIdentity = null;
+    }
+  }
+
+  private resolvedIce() {
+    return resolveIceSettings(this.prefs.ice);
   }
 
   private meshIdentity(): PeerIdentity {
@@ -115,11 +203,13 @@ export class AppController {
   }
 
   private readonly handleHashChange = (): void => {
-    const code = readRoomCodeFromHash(window.location.hash);
+    const location = readRoomLocationFromHash(window.location.hash);
     const room = store.getState().room;
-    if (code) {
-      if (room.mode === 'code' && room.code === code) return;
-      void this.joinCodeRoom(code);
+    if (location) {
+      const same = room.mode === 'code' && room.code === location.code && room.short === (location.kind === 'short');
+      if (same) return;
+      if (location.kind === 'short') void this.joinShortCodeRoom(location.code);
+      else void this.joinCodeRoom(location.code);
     } else if (room.mode !== 'nearby') {
       void this.joinNearbyRoom();
     }
@@ -162,9 +252,14 @@ export class AppController {
   // Rooms
 
   private async enterRoomFromLocation(): Promise<void> {
-    const code = readRoomCodeFromHash(window.location.hash);
-    if (code) {
-      await this.enterCodeRoom(code);
+    const location = readRoomLocationFromHash(window.location.hash);
+    if (location?.kind === 'short') {
+      await this.enterShortCodeRoom(location.code, {
+        expiresAt: this.storedShortExpiry(location.code),
+        enforceRateLimit: false,
+      });
+    } else if (location?.kind === 'room') {
+      await this.enterCodeRoom(location.code);
     } else {
       await this.joinNearbyRoom();
     }
@@ -177,11 +272,11 @@ export class AppController {
     if (generation !== this.roomGeneration) return;
 
     store.setState({
-      room: { mode: 'nearby', code: null, status: 'connecting', notice: null },
+      room: { mode: 'nearby', code: null, status: 'connecting', notice: null, short: false, expiresAt: null },
       signaling: { online: false, connected: 0, connecting: 0, total: 0 },
     });
 
-    const probe = probePublicIPv4(STUN_TIMEOUT_MS);
+    const probe = probePublicIPv4(STUN_TIMEOUT_MS, buildStunServers(this.resolvedIce()));
     this.pendingProbe = probe;
     const ip = await probe.promise;
     if (this.pendingProbe === probe) this.pendingProbe = null;
@@ -193,6 +288,8 @@ export class AppController {
         mode: 'nearby',
         code: null,
         notice: null,
+        short: false,
+        expiresAt: null,
         generation,
       });
       return;
@@ -205,11 +302,30 @@ export class AppController {
     const notice =
       "We couldn't tell which network you're on, so this device opened a private room. Share the code with your other device — or pair without internet.";
     if (generation !== this.roomGeneration) return;
-    await this.connectRoom({ secret: roomSecret(code), mode: 'code', code, notice, generation });
+    await this.connectRoom({
+      secret: roomSecret(code),
+      mode: 'code',
+      code,
+      notice,
+      short: false,
+      expiresAt: null,
+      generation,
+    });
   }
 
   async joinCodeRoom(input: string): Promise<boolean> {
-    const code = normalizeRoomCode(input);
+    const trimmed = input.trim();
+    // Numeric input is always treated as a quick-pairing code so a six-digit
+    // PIN is never mistaken for an all-digit private room.
+    if (looksLikeShortCode(trimmed)) {
+      const short = normalizeShortCode(trimmed);
+      if (!short) {
+        this.toast("That pairing code doesn't look right. Six-digit codes are six numbers.", 'error');
+        return false;
+      }
+      return this.joinShortCodeRoom(short);
+    }
+    const code = normalizeRoomCode(trimmed);
     if (!code) {
       this.toast("That code doesn't look right. Room codes are 6 letters and numbers.", 'error');
       return false;
@@ -224,7 +340,15 @@ export class AppController {
     this.cancelPendingProbe();
     await this.leaveCurrentRoom();
     if (generation !== this.roomGeneration) return;
-    await this.connectRoom({ secret: roomSecret(code), mode: 'code', code, notice: null, generation });
+    await this.connectRoom({
+      secret: roomSecret(code),
+      mode: 'code',
+      code,
+      notice: null,
+      short: false,
+      expiresAt: null,
+      generation,
+    });
   }
 
   async createPrivateRoom(): Promise<void> {
@@ -233,12 +357,119 @@ export class AppController {
     await this.enterCodeRoom(code);
   }
 
+  /** Creates a six-digit temporary room that expires after ten minutes on this device. */
+  async createTemporaryRoom(): Promise<void> {
+    const code = generateShortCode();
+    const expiresAt = Date.now() + SHORT_CODE_TTL_MS;
+    this.rememberShortExpiry(code, expiresAt);
+    this.setHashPair(code);
+    await this.enterShortCodeRoom(code, { expiresAt, enforceRateLimit: false });
+  }
+
+  private rememberShortExpiry(code: string, expiresAt: number): void {
+    try {
+      sessionStorage.setItem(STORAGE_KEYS.shortRoom, JSON.stringify({ code, expiresAt }));
+    } catch {
+      // Session storage can be blocked; the timer still works for this load.
+    }
+  }
+
+  private storedShortExpiry(code: string): number | null {
+    try {
+      const raw = sessionStorage.getItem(STORAGE_KEYS.shortRoom);
+      if (!raw) return null;
+      const parsed: unknown = JSON.parse(raw);
+      if (typeof parsed !== 'object' || parsed === null) return null;
+      const record = parsed as { code?: unknown; expiresAt?: unknown };
+      if (record.code === code && typeof record.expiresAt === 'number' && Number.isFinite(record.expiresAt)) {
+        return record.expiresAt;
+      }
+    } catch {
+      // Ignore unreadable or blocked storage.
+    }
+    return null;
+  }
+
+  private forgetStoredShortExpiry(code: string): void {
+    try {
+      const raw = sessionStorage.getItem(STORAGE_KEYS.shortRoom);
+      if (!raw) return;
+      const parsed: unknown = JSON.parse(raw);
+      if (typeof parsed === 'object' && parsed !== null && (parsed as { code?: unknown }).code === code) {
+        sessionStorage.removeItem(STORAGE_KEYS.shortRoom);
+      }
+    } catch {
+      // Ignore unreadable or blocked storage.
+    }
+  }
+
+  private allowShortCodeAttempt(now = Date.now()): boolean {
+    while (this.shortJoinAttempts.length > 0 && now - (this.shortJoinAttempts[0] ?? 0) > SHORT_JOIN_WINDOW_MS) {
+      this.shortJoinAttempts.shift();
+    }
+    if (this.shortJoinAttempts.length >= SHORT_JOIN_MAX_ATTEMPTS) return false;
+    this.shortJoinAttempts.push(now);
+    return true;
+  }
+
+  private async joinShortCodeRoom(code: string, enforceRateLimit = true): Promise<boolean> {
+    if (enforceRateLimit && !this.allowShortCodeAttempt()) {
+      this.toast('Too many pairing attempts. Wait a minute and try again.', 'error');
+      return false;
+    }
+    this.forgetStoredShortExpiry(code);
+    this.setHashPair(code);
+    await this.enterShortCodeRoom(code, { expiresAt: null, enforceRateLimit: false });
+    this.toast(`Joined temporary room ${code}.`, 'success');
+    return true;
+  }
+
+  private async enterShortCodeRoom(
+    code: string,
+    options: { expiresAt: number | null; enforceRateLimit: boolean },
+  ): Promise<void> {
+    if (options.enforceRateLimit && !this.allowShortCodeAttempt()) {
+      this.toast('Too many pairing attempts. Wait a minute and try again.', 'error');
+      return;
+    }
+    const generation = ++this.roomGeneration;
+    this.cancelPendingProbe();
+    await this.leaveCurrentRoom();
+    if (generation !== this.roomGeneration) return;
+    await this.connectRoom({
+      secret: shortCodeSecret(code),
+      mode: 'code',
+      code,
+      notice: null,
+      short: true,
+      expiresAt: options.expiresAt,
+      generation,
+    });
+    if (generation !== this.roomGeneration || options.expiresAt === null) return;
+    this.shortExpiryTimer = setTimeout(() => {
+      this.shortExpiryTimer = null;
+      if (generation !== this.roomGeneration) return;
+      const room = store.getState().room;
+      if (!room.short || room.code !== code) return;
+      this.forgetStoredShortExpiry(code);
+      this.toast('Pairing code expired. Opened Nearby instead.', 'info');
+      this.clearHash();
+      void this.joinNearbyRoom();
+    }, Math.max(0, options.expiresAt - Date.now()));
+  }
+
   async goNearby(): Promise<void> {
     this.clearHash();
     await this.joinNearbyRoom();
   }
 
+  private clearShortExpiryTimer(): void {
+    if (this.shortExpiryTimer) clearTimeout(this.shortExpiryTimer);
+    this.shortExpiryTimer = null;
+  }
+
   private async leaveCurrentRoom(): Promise<void> {
+    this.clearShortExpiryTimer();
     const transport = this.transport;
     this.transport = null;
     await this.mesh.detachTransport();
@@ -288,7 +519,14 @@ export class AppController {
 
     this.transport = transport;
     store.setState({
-      room: { mode: params.mode, code: params.code, status: 'connecting', notice: params.notice },
+      room: {
+        mode: params.mode,
+        code: params.code,
+        status: 'connecting',
+        notice: params.notice,
+        short: params.short,
+        expiresAt: params.expiresAt,
+      },
       signaling: {
         online: false,
         connected: 0,
@@ -310,6 +548,13 @@ export class AppController {
     }
   }
 
+  private setHashPair(code: string): void {
+    const next = `${window.location.pathname}${window.location.search}#pair=${code}`;
+    if (`${window.location.pathname}${window.location.search}${window.location.hash}` !== next) {
+      window.history.replaceState(null, '', next);
+    }
+  }
+
   private clearHash(): void {
     if (!window.location.hash) return;
     window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
@@ -326,21 +571,41 @@ export class AppController {
   // Peers
 
   private handlePeersChanged(snapshots: PeerSnapshot[]): void {
-    const peers: PeerView[] = snapshots.map((peer) => ({
+    this.publishPeers(snapshots);
+  }
+
+  private viewForPeer(peer: PeerSnapshot): PeerView {
+    const session = peer.state === 'connected' ? this.peerSessions.get(peer.id) : undefined;
+    // `attached` becomes true only after device verification (or when the
+    // environment has no WebCrypto identity and verification is unavailable).
+    const verified = session?.attached === true;
+    const auth = verified ? session.auth : null;
+    const record = auth && this.persistence ? this.persistence.getTrustedDevice(auth.identityId) : undefined;
+    return {
       id: peer.id,
       name: peer.name,
       kind: peer.kind,
       source: peer.source,
       state: peer.state,
-    }));
+      auth: verified ? 'verified' : 'pending',
+      identityId: auth?.identityId ?? null,
+      trust: auth ? trustStateFor(record) : null,
+      trustExpiresAt: record?.expiresAt ?? null,
+    };
+  }
+
+  private publishPeers(snapshots: PeerSnapshot[] = this.mesh.getPeers()): void {
+    const peers = snapshots.map((peer) => this.viewForPeer(peer));
     for (const peer of peers) this.transfers.updatePeerName(peer.id, peer.name);
     const current = store.getState().selectedPeerId;
-    const connected = peers.filter((peer) => peer.state === 'connected');
+    const connected = peers.filter((peer) => peer.state === 'connected' && peer.auth === 'verified');
     let selected: string | null = null;
     if (current && connected.some((peer) => peer.id === current)) {
       selected = current;
     } else if (connected.length === 1) {
-      const stillHere = current ? peers.some((peer) => peer.id === current && peer.state !== 'connected') : false;
+      const stillHere = current
+        ? peers.some((peer) => peer.id === current && (peer.state !== 'connected' || peer.auth !== 'verified'))
+        : false;
       if (!stillHere) selected = connected[0]?.id ?? null;
     }
     store.setState({ peers, selectedPeerId: selected });
@@ -350,17 +615,120 @@ export class AppController {
     return this.mesh.getPeers().find((peer) => peer.id === peerId)?.name ?? 'Nearby device';
   }
 
+  private refreshTrustedDevices(): void {
+    if (!this.persistence) return;
+    store.setState({ trustedDevices: this.persistence.getTrustedDevices() });
+  }
+
+  private touchAuthenticatedPeer(remote: AuthenticatedChannelPeer): void {
+    if (!this.persistence) return;
+    const existing = this.persistence.getTrustedDevice(remote.identityId);
+    if (!existing) return;
+    const updated = touchTrustedDeviceRecord(existing, remote.name);
+    void this.persistence.saveTrustedDevice(updated);
+    this.refreshTrustedDevices();
+  }
+
   private handleChannelOpen(peerId: string, channel: RTCDataChannel): void {
-    this.transfers.attachChannel(peerId, this.peerName(peerId), channel);
+    const previous = this.peerSessions.get(peerId);
+    if (previous) {
+      if (previous.attached) this.transfers.detachChannel(peerId, previous.channel);
+      this.peerSessions.delete(peerId);
+    }
+    this.authenticatedPeers.delete(peerId);
+    const session: PeerSession = { channel, auth: null, attached: false };
+    this.peerSessions.set(peerId, session);
+    this.publishPeers();
+
+    const localIdentity = this.deviceIdentity;
+    if (!localIdentity) {
+      // Degraded mode when no cryptographic identity could be created.
+      session.attached = true;
+      this.transfers.attachChannel(peerId, this.peerName(peerId), channel);
+      this.publishPeers();
+      return;
+    }
+
+    void authenticateChannel({
+      channel,
+      localPeerId: this.identity.id,
+      remotePeerId: peerId,
+      identity: localIdentity,
+      deviceName: this.identity.name,
+    })
+      .then((remote) => {
+        if (this.peerSessions.get(peerId) !== session || channel.readyState !== 'open') return;
+        session.auth = remote;
+        session.attached = true;
+        this.authenticatedPeers.set(peerId, remote);
+        this.touchAuthenticatedPeer(remote);
+        this.transfers.attachChannel(peerId, this.peerName(peerId), channel);
+        this.publishPeers();
+      })
+      .catch((error: unknown) => {
+        if (this.peerSessions.get(peerId) !== session) return;
+        this.peerSessions.delete(peerId);
+        this.publishPeers();
+        if (channel.readyState === 'open') {
+          const reason = error instanceof Error ? ` ${error.message}` : '';
+          this.toast(`Could not verify ${this.peerName(peerId)}.${reason}`, 'error');
+        }
+        try {
+          channel.close();
+        } catch {
+          // Already closed.
+        }
+      });
   }
 
   private handleChannelClose(peerId: string, channel: RTCDataChannel): void {
-    this.transfers.detachChannel(peerId, channel);
+    const session = this.peerSessions.get(peerId);
+    if (session?.channel === channel) {
+      this.peerSessions.delete(peerId);
+      if (session.attached) this.transfers.detachChannel(peerId, channel);
+      return;
+    }
+    if (!session) this.transfers.detachChannel(peerId, channel);
+  }
+
+  trustPeer(peerId: string): void {
+    const peer = store.getState().peers.find((entry) => entry.id === peerId);
+    const session = this.peerSessions.get(peerId);
+    if (!peer || peer.state !== 'connected' || peer.auth !== 'verified') {
+      this.toast('Wait until this device has finished verifying before trusting it.', 'info');
+      return;
+    }
+    if (!session?.auth) {
+      this.toast('This browser session cannot verify or trust devices.', 'error');
+      return;
+    }
+    if (!this.persistence) {
+      this.toast('Trust storage is unavailable in this browser session.', 'error');
+      return;
+    }
+    const record = createTrustedDeviceRecord(session.auth.identityId, session.auth.publicKey, session.auth.name);
+    // Wait for the write before showing success so a reload right after the
+    // toast cannot lose the new trust record.
+    void this.persistence.saveTrustedDevice(record).then(() => {
+      this.refreshTrustedDevices();
+      this.publishPeers();
+      this.toast(`${peer.name} is now trusted for 30 days.`, 'success');
+    });
+  }
+
+  forgetTrustedDevice(identityId: string): void {
+    if (!this.persistence) return;
+    const record = this.persistence.getTrustedDevice(identityId);
+    void this.persistence.deleteTrustedDevice(identityId).then(() => {
+      this.refreshTrustedDevices();
+      this.publishPeers();
+      if (record) this.toast(`${record.name} was forgotten.`, 'success');
+    });
   }
 
   selectPeer(peerId: string): void {
     const peer = store.getState().peers.find((entry) => entry.id === peerId);
-    if (!peer || peer.state !== 'connected') return;
+    if (!peer || peer.state !== 'connected' || peer.auth !== 'verified') return;
     store.setState({ selectedPeerId: peerId });
   }
 
@@ -398,6 +766,10 @@ export class AppController {
       this.toast('Pick a connected device first.', 'info');
       return;
     }
+    if (peer.auth !== 'verified') {
+      this.toast('Verifying this device’s identity… try again in a moment.', 'info');
+      return;
+    }
     if (state.staged.length === 0) return;
     this.transfers.enqueueSend(
       peer.id,
@@ -410,10 +782,39 @@ export class AppController {
   // ---------------------------------------------------------------------------
   // Transfers
 
+  private historyMetaFor(batch: TransferBatchView): { peerIdentityId: string | null; peerTrusted: boolean } {
+    const known = this.peerSessions.get(batch.peerId)?.auth ?? this.authenticatedPeers.get(batch.peerId);
+    const storedPeer = store.getState().peers.find((entry) => entry.id === batch.peerId);
+    const identityId = known?.identityId ?? storedPeer?.identityId ?? null;
+    const record = identityId && this.persistence ? this.persistence.getTrustedDevice(identityId) : undefined;
+    return {
+      peerIdentityId: identityId,
+      peerTrusted: trustStateFor(record) === 'trusted',
+    };
+  }
+
   private handleTransfersChanged(batches: TransferBatchView[]): void {
     store.setState({ transfers: batches });
+    for (const batch of batches) {
+      if (!isFinalTransferStatus(batch.status) || this.recordedHistory.has(batch.id)) continue;
+      this.recordedHistory.add(batch.id);
+      const recorded = this.persistence?.recordBatch(batch, this.historyMetaFor(batch));
+      if (recorded && this.persistence) {
+        store.setState({ history: this.persistence.getHistory() });
+      }
+    }
     const hasIncomingAsk = batches.some((batch) => batch.status === 'incoming');
     document.title = hasIncomingAsk ? INCOMING_TITLE : DEFAULT_TITLE;
+  }
+
+  async clearHistory(): Promise<void> {
+    if (!this.persistence) {
+      store.setState({ history: [] });
+      return;
+    }
+    await this.persistence.clearHistory();
+    store.setState({ history: [] });
+    this.toast('Transfer history cleared.', 'success');
   }
 
   private handleBatchReceived(batch: TransferBatchView): void {
@@ -499,6 +900,21 @@ export class AppController {
       prefs: next,
       identity: { ...store.getState().identity, name: this.identity.name },
     });
+  }
+
+  /** Validates and stores ICE relay settings; returns the number of rejected URLs. */
+  updateIcePrefs(input: IcePrefs): number {
+    const { prefs, rejectedUrls } = normalizeIcePrefs(input);
+    this.prefs = { ...this.prefs, ice: prefs };
+    savePrefs(this.prefs);
+    store.setState({ prefs: this.prefs });
+    if (rejectedUrls.length > 0) {
+      const count = rejectedUrls.length;
+      this.toast(`Ignored ${count} invalid relay URL${count === 1 ? '' : 's'}. Use stun: or turn: addresses.`, 'info');
+    } else {
+      this.toast('Relay settings saved for new connections.', 'success');
+    }
+    return rejectedUrls.length;
   }
 
   /** Restores this window's generated name after a custom name was saved. */

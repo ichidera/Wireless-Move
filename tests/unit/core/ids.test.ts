@@ -4,6 +4,8 @@ import {
   normalizeRoomCode,
   randomId,
   readRoomCodeFromHash,
+  readRoomLocationFromHash,
+  readShortCodeFromHash,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
 } from '../../../src/core/ids';
@@ -44,5 +46,21 @@ describe('ids', () => {
     expect(readRoomCodeFromHash('#foo=1&room=K7Q2M9')).toBe('K7Q2M9');
     expect(readRoomCodeFromHash('#room=nope')).toBeNull();
     expect(readRoomCodeFromHash('')).toBeNull();
+  });
+
+  it('reads six-digit pairing hashes and gives room codes precedence', () => {
+    expect(readShortCodeFromHash('#pair=482913')).toBe('482913');
+    expect(readShortCodeFromHash('#pair=482 913')).toBe('482913');
+    expect(readShortCodeFromHash('#pair=482-913')).toBe('482913');
+    expect(readShortCodeFromHash('#pair=48291')).toBeNull();
+    expect(readShortCodeFromHash('#pair=48291a')).toBeNull();
+    expect(readShortCodeFromHash('#room=K7Q2M9')).toBeNull();
+    expect(readShortCodeFromHash('')).toBeNull();
+
+    expect(readRoomLocationFromHash('#pair=482913')).toEqual({ kind: 'short', code: '482913' });
+    expect(readRoomLocationFromHash('#room=K7Q2M9')).toEqual({ kind: 'room', code: 'K7Q2M9' });
+    expect(readRoomLocationFromHash('#pair=482913&room=K7Q2M9')).toEqual({ kind: 'room', code: 'K7Q2M9' });
+    expect(readRoomLocationFromHash('#pair=12345&room=K7Q2M9')).toEqual({ kind: 'room', code: 'K7Q2M9' });
+    expect(readRoomLocationFromHash('#other=1')).toBeNull();
   });
 });
